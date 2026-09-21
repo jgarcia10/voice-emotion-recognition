@@ -30,3 +30,52 @@ def vowel():
         y = lfilter(b, a, y)
     y = (y / np.max(np.abs(y)) * 0.9).astype(np.float32)
     return y, f0
+
+
+def _pulse(n_open):
+    t = np.arange(n_open) / n_open
+    return 0.5 * (1 - np.cos(np.pi * t)) * (t < 0.67) + np.cos(
+        np.pi * (t - 0.67) / 0.66
+    ) * (t >= 0.67)
+
+
+@pytest.fixture
+def synth_vowel():
+    """Factory for a Rosenberg-like pulse-train vowel through two formants,
+    like `vowel` but with per-cycle relative period jitter and/or amplitude
+    shimmer injected, so tests can check that jitter/shimmer measurements
+    track a known ground truth.
+    """
+
+    def _make(
+        f0=120.0,
+        seconds=1.0,
+        period_jitter=0.0,
+        amp_shimmer=0.0,
+        seed=0,
+        formants=((700, 90), (1200, 110)),
+        sr=SR,
+    ):
+        rng = np.random.default_rng(seed)
+        n_samples = int(sr * seconds)
+        base_period = sr / f0
+        flow = np.zeros(n_samples + int(base_period) + 2)
+        pos = 0.0
+        while pos < len(flow) - base_period:
+            period = base_period * (1 + rng.uniform(-period_jitter, period_jitter))
+            n_open = max(4, int(round(0.6 * period)))
+            amp = 1 + rng.uniform(-amp_shimmer, amp_shimmer)
+            start = int(round(pos))
+            flow[start:start + n_open] += _pulse(n_open) * amp
+            pos += period
+        flow = flow[:n_samples]
+        excitation = np.diff(flow, prepend=0.0)
+        y = excitation
+        for f, bw in formants:
+            b, a = _resonator(f, bw, sr)
+            y = lfilter(b, a, y)
+        peak = np.max(np.abs(y))
+        y = (y / peak * 0.9) if peak > 0 else y
+        return y.astype(np.float32)
+
+    return _make
