@@ -11,24 +11,20 @@ from ser.config import DATA_DIR
 _UA = {"User-Agent": "ser-course-project/0.1"}
 
 
-def _download(url: str, dest: Path, headers=None):
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    with requests.get(url, stream=True, timeout=60, headers={**_UA, **(headers or {})}) as r:
-        r.raise_for_status()
-        total = int(r.headers.get("content-length", 0))
-        with open(dest, "wb") as fh, tqdm(total=total, unit="B", unit_scale=True, desc=dest.name) as bar:
-            for chunk in r.iter_content(1 << 20):
-                fh.write(chunk)
-                bar.update(len(chunk))
+def _get(url: str, *, stream=False, headers=None, retries=4):
+    """GET with exponential backoff on 429/5xx.
 
-
-def _get_with_backoff(url: str, headers=None, retries=5):
-    """GET with exponential backoff on 429/5xx, for polite sequential API calls."""
-    for attempt in range(retries):
-        r = requests.get(url, timeout=60, headers={**_UA, **(headers or {})})
+    Returns the (already-successful) response; the caller is responsible for
+    closing it, e.g. via ``with _get(..., stream=True) as r:``. Up to
+    ``retries`` retries are attempted after the initial request (so up to
+    ``retries + 1`` requests total) before the last error is raised.
+    """
+    for attempt in range(retries + 1):
+        r = requests.get(url, stream=stream, timeout=60, headers={**_UA, **(headers or {})})
         if r.status_code == 429 or r.status_code >= 500:
-            if attempt == retries - 1:
+            if attempt == retries:
                 r.raise_for_status()
+            r.close()
             time.sleep(2 ** attempt)
             continue
         r.raise_for_status()
@@ -36,22 +32,14 @@ def _get_with_backoff(url: str, headers=None, retries=5):
     raise RuntimeError(f"unreachable: {url}")
 
 
-def _download_with_backoff(url: str, dest: Path, headers=None, retries=5):
+def _download(url: str, dest: Path, headers=None):
     dest.parent.mkdir(parents=True, exist_ok=True)
-    for attempt in range(retries):
-        with requests.get(url, stream=True, timeout=60, headers={**_UA, **(headers or {})}) as r:
-            if r.status_code == 429 or r.status_code >= 500:
-                if attempt == retries - 1:
-                    r.raise_for_status()
-                time.sleep(2 ** attempt)
-                continue
-            r.raise_for_status()
-            total = int(r.headers.get("content-length", 0))
-            with open(dest, "wb") as fh, tqdm(total=total, unit="B", unit_scale=True, desc=dest.name) as bar:
-                for chunk in r.iter_content(1 << 20):
-                    fh.write(chunk)
-                    bar.update(len(chunk))
-            return
+    with _get(url, stream=True, headers=headers) as r:
+        total = int(r.headers.get("content-length", 0))
+        with open(dest, "wb") as fh, tqdm(total=total, unit="B", unit_scale=True, desc=dest.name) as bar:
+            for chunk in r.iter_content(1 << 20):
+                fh.write(chunk)
+                bar.update(len(chunk))
 
 
 def _fetch_zip(url: str, root: Path):
@@ -85,14 +73,14 @@ def fetch_cremad(root: Path):
 
 def fetch_mesd(root: Path):
     api = "https://data.mendeley.com/public-api/datasets/cy34mh68j9"
-    meta = _get_with_backoff(api, headers={
+    meta = _get(api, headers={
         "Accept": "application/vnd.mendeley-public-dataset.1+json"}).json()
     wavs = [f for f in meta["files"] if f["filename"].lower().endswith(".wav")]
     for f in tqdm(wavs, desc="mesd files"):
         dest = root / f["filename"]
         if dest.exists():
             continue
-        _download_with_backoff(f["content_details"]["download_url"], dest)
+        _download(f["content_details"]["download_url"], dest)
         time.sleep(0.2)  # be polite to the Mendeley API: sequential, throttled
 
 
