@@ -59,14 +59,22 @@ def synth_vowel():
         rng = np.random.default_rng(seed)
         n_samples = int(sr * seconds)
         base_period = sr / f0
+        # Open-quotient duration is fixed at the *nominal* period, not the
+        # per-cycle jittered one: deriving it from the jittered period would
+        # correlate each cycle's closure instant with 0.6x of its own
+        # injected perturbation, damping the closure-to-closure period
+        # jitter actually present in the signal to well under the injected
+        # `period_jitter` value (verified empirically - this was task 4 fix
+        # round 2's finding 6c root cause, not GCI-detection imprecision).
+        n_open = max(4, int(round(0.6 * base_period)))
+        pulse = _pulse(n_open)
         flow = np.zeros(n_samples + int(base_period) + 2)
         pos = 0.0
         while pos < len(flow) - base_period:
             period = base_period * (1 + rng.uniform(-period_jitter, period_jitter))
-            n_open = max(4, int(round(0.6 * period)))
             amp = 1 + rng.uniform(-amp_shimmer, amp_shimmer)
             start = int(round(pos))
-            flow[start:start + n_open] += _pulse(n_open) * amp
+            flow[start:start + n_open] += pulse * amp
             pos += period
         flow = flow[:n_samples]
         excitation = np.diff(flow, prepend=0.0)

@@ -81,13 +81,7 @@ def test_jitter_tracks_injected_period_perturbation(synth_vowel):
     ]
     assert jitters[0] < 0.01
     assert jitters[0] < jitters[1] < jitters[2]
-    # GCIs are timed off `flow`, the IAIF *estimate* (never the exact
-    # synthetic ground truth) - its frame/overlap-add smoothing damps small
-    # cycle-to-cycle timing shifts more than it damps amplitude, so the
-    # measured/injected ratio for jitter is smaller than for shimmer below.
-    # Measured at 3% injected: ~0.012-0.013 (factor ~2.3-2.5x, not ~2x) -
-    # this is the tightest bound that passes with margin; see task-4-report.
-    assert 0.03 / 3 <= jitters[2] <= 0.03 * 2
+    assert 0.03 / 2 <= jitters[2] <= 0.03 * 2
 
 
 def test_shimmer_tracks_injected_amplitude_perturbation(synth_vowel):
