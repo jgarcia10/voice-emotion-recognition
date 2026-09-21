@@ -78,3 +78,46 @@ Notes on the fetch itself (all matched the scheme in this file with no adaptatio
 - **emoUERJ**: the `m01n13.wav` / `w04s14.wav` scheme in the fetch table above (char 0
   sex, chars 1–2 speaker, char 3 emotion, trailing 2 digits) matched all 377 files with no
   correction needed — the "unverified" flag on that row can be dropped.
+
+## Manifest
+
+Built with `python -m ser.data.manifest` on 2026-09-22 (`ser/data/manifest.py`,
+`ser/data/splits.py`), from the same downloaded corpora above. 10,944 rows total, one per
+utterance, with a globally unique `speaker` (`"<corpus>:<id>"`) and a speaker-independent
+`split` assigned per corpus, stratified by sex where known (seed 1337).
+
+```
+split             test  train   val
+language corpus
+de       emodb     107    332    96
+en       cremad   1060   5322  1060
+         ravdess   240    960   240
+es       mesd      432    574   144
+pt       emouerj    88    193    96
+```
+
+```
+label     anger  boredom  calm  disgust  fear  happiness  neutral  sadness  surprise
+language
+de          127       81     0       46    69         71       79         62        0
+en         1463        0   192     1463  1463       1463     1183      1463      192
+es          191        0     0      192   192        192      191       192        0
+pt           94        0     0        0     0         91       92       100        0
+```
+
+Verified after building (see `SubagentHandback`/task-6 report for the full checks):
+
+- No `speaker` value appears in more than one split; every corpus has at least one speaker
+  in each of train/val/test.
+- `utt_id` is unique across all 10,944 rows (RAVDESS and CREMA-D numeric stems do not
+  collide once prefixed with the corpus name).
+- Test-speaker sex balance: emodb 1f/1m, ravdess 2f/2m, cremad 6f/7m, emouerj 1f/1m,
+  mesd 1f/0m. MESD's imbalance (and its skewed train/val/test row counts above) follows
+  from having only 6 pseudo-speakers with very unequal utterance counts (one pseudo-speaker,
+  `F_B`, alone accounts for 432 of MESD's 1,150 clips) — not from a bug in the split logic.
+  MESD, EmoDB and emoUERJ all fall at or under `SMALL_SPEAKER_THRESHOLD = 12`, so their
+  headline numbers should come from `cv_folds` (5-fold, speaker-grouped), not this
+  train/val/test split.
+- MESD has two pseudo-speakers (`C_A`, `C_B`, the child voices) with `sex=None`;
+  `assign_splits` groups missing-sex speakers under a `"u"` bucket via `fillna("u")` so they
+  are neither dropped nor left with a NaN split.
