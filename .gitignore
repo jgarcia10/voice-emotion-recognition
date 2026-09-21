@@ -2,8 +2,8 @@
 Garcia_EmPRISE_Talk_vFinal.pptx
 
 # data & artifacts
-data/
-runs/
+/data/
+/runs/
 *.pt
 *.ckpt
 

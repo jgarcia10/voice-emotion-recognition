@@ -49,3 +49,32 @@ estimate can be validated.
 
 Requesting VERBO and EmoMatchSpanishDB from their authors would give Portuguese and
 Spanish the full label set; both slot into `ser/data/corpora.py` as one parser each.
+
+## Verified counts
+
+Downloaded for real and parsed with `ser/data/corpora.py` on 2026-09-22 (`python -m
+ser.data.download` then `CORPORA[name].parse(...)`). Every corpus parses 100% of its WAV
+files — no filename fell through a parser unmatched.
+
+| Corpus | Parsed / WAVs | Speakers | Label counts |
+|---|---|---|---|
+| emodb | 535 / 535 | 10 | anger 127, boredom 81, disgust 46, fear 69, happiness 71, sadness 62, neutral 79 |
+| ravdess | 1440 / 1440 | 24 | neutral 96, calm 192, happiness 192, sadness 192, anger 192, fear 192, disgust 192, surprise 192 |
+| cremad | 7442 / 7442 | 91 | anger 1271, disgust 1271, fear 1271, happiness 1271, neutral 1087, sadness 1271 |
+| mesd | 1150 / 1150 | 6 (pseudo-speakers) | anger 191, disgust 192, fear 192, happiness 192, neutral 191, sadness 192 |
+| emouerj | 377 / 377 | 8 | anger 94, happiness 91, neutral 92, sadness 100 |
+
+Notes on the fetch itself (all matched the scheme in this file with no adaptation needed):
+
+- **CREMA-D**: `MahiA/CREMA-D` on Hugging Face has exactly the layout assumed — 7442 WAVs
+  under `audios/`, named `<actor>_<sentence>_<emotion>_<intensity>.wav` — plus a README and
+  `.gitattributes`. `huggingface_hub.list_repo_files` confirmed the count before downloading.
+- **MESD**: the Mendeley public API for `cy34mh68j9` returns exactly the JSON shape the
+  fetcher expects — a top-level `files` list, each with `filename` and
+  `content_details.download_url`. 1150 of the 1152 listed files are `.wav` (the other two
+  are non-audio); the ≈1150 estimate in the table above was exact. Downloaded sequentially
+  with a 0.2 s pause between files and exponential backoff on 429/5xx, per file and for the
+  metadata request.
+- **emoUERJ**: the `m01n13.wav` / `w04s14.wav` scheme in the fetch table above (char 0
+  sex, chars 1–2 speaker, char 3 emotion, trailing 2 digits) matched all 377 files with no
+  correction needed — the "unverified" flag on that row can be dropped.

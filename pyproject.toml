@@ -12,6 +12,7 @@ dependencies = [
   "joblib",
   "tqdm",
   "requests",
+  "huggingface_hub",
 ]
 
 [project.optional-dependencies]
