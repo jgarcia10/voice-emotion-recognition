@@ -276,7 +276,7 @@ def table(slide, rows, x, y, w, col_widths, color, size=12):
 
 **Interfaces:**
 - Consumes: `web/public/stats/index.json`, `web/public/stats/<id>.json`, `ser.features`, `data/raw/emodb/wav/03a01Wa.wav`.
-- Produces: `make_all(stats_dir, clip, out_dir) -> dict[str, Path]` with keys `signal` (waveform, log-mel, estimated glottal flow zoom — three stacked panels), `cnn_results` (grouped bars: UAR of the three CNNs per language, chance level marked per language), `confusion` (best CNN on English), `all_models` (UAR of all five architectures per language), `qr` (QR code of the web URL). Also `best_cnn(index, language) -> dict` (the run summary with the highest UAR among `scratch_cnn`, `resnet_ft`, `dilated_cnn`).
+- Produces: `make_all(stats_dir, clip, out_dir) -> dict[str, Path]` with keys `signal` (waveform, log-mel, estimated glottal flow zoom — three stacked panels), `cnn_results` (grouped bars: UAR of the three CNNs per language, chance level marked per language), `confusion` (best CNN on English), `all_models` (UAR of all five architectures per language), `egg` (speech / measured EGG / estimated flow from `egg_validation.json`), `qr` (QR code of the web URL). Also `best_cnn(index, language) -> dict` (the run summary with the highest UAR among `scratch_cnn`, `resnet_ft`, `dilated_cnn`).
 
 Figure rules: white background, Verdana, the deck palette (`008BD2`, `E9500E`, `E4003B`, `32BEF0`, grey `595959`), no chart junk, 200 dpi, direct value labels on bars, chance level drawn as a short dashed tick per language group because class counts differ.
 
@@ -313,6 +313,7 @@ def test_result_figures_are_written(tmp_path):
     out = tmp_path / "out"
     paths = figures.make_results(stats, out)
     assert set(paths) == {"cnn_results", "confusion", "all_models"}
+    assert figures.make_egg(stats, out).exists()                        # placeholder panel when validation was not run
     assert all(p.exists() and p.stat().st_size > 5000 for p in paths.values())
 
 
@@ -337,8 +338,9 @@ import numpy as np
 BLUE, ORANGE, RED, LIGHT, GREY = "#008BD2", "#E9500E", "#E4003B", "#32BEF0", "#595959"
 CNNS = ["scratch_cnn", "resnet_ft", "dilated_cnn"]
 ARCH_LABEL = {"scratch_cnn": "CNN from scratch", "resnet_ft": "Fine-tuned ResNet-18", "dilated_cnn": "Dilated CNN",
+              "fusion_cnn": "Fusion CNN",
               "mlp": "Fully connected", "mlp_ovr": "FC one-vs-rest"}
-ARCH_COLOR = {"scratch_cnn": BLUE, "resnet_ft": LIGHT, "dilated_cnn": ORANGE, "mlp": RED, "mlp_ovr": GREY}
+ARCH_COLOR = {"scratch_cnn": BLUE, "resnet_ft": LIGHT, "dilated_cnn": ORANGE, "fusion_cnn": "#7A3E9D", "mlp": RED, "mlp_ovr": GREY}
 LANG_LABEL = {"de": "German", "en": "English", "es": "Spanish", "pt": "Portuguese", "multi": "Multilingual"}
 
 plt.rcParams.update({"font.family": "Verdana", "font.size": 11, "axes.spines.top": False, "axes.spines.right": False,
@@ -439,6 +441,27 @@ def make_signal(clip: Path, out_dir: Path) -> Path:
     return path
 
 
+def make_egg(stats_dir: Path, out_dir: Path) -> Path:
+    """Speech, measured EGG and estimated flow for the median-agreement frame. Placeholder panel if not run."""
+    path = Path(out_dir) / "fig_egg.png"
+    source = Path(stats_dir) / "egg_validation.json"
+    fig, ax = plt.subplots(figsize=(6.4, 4.2))
+    if source.exists():
+        ex = json.loads(source.read_text())["example"]
+        ms = np.arange(len(ex["flow"])) / ex["sr"] * 1000
+        for key, color, label, off in (("speech", GREY, "speech", 2.4), ("egg", RED, "measured laryngogram (EGG)", 0), ("flow", BLUE, "estimated glottal flow", -2.4)):
+            v = np.asarray(ex[key]); v = v / (np.max(np.abs(v)) or 1)
+            ax.plot(ms, v + off, color=color, linewidth=1.5 if key != "speech" else 0.9)
+            ax.text(ms[-1], off + 0.75, label, ha="right", fontsize=9, color=color)
+        ax.set_xlabel("ms")
+    else:
+        ax.text(0.5, 0.5, "EGG validation not run", ha="center", va="center", color=GREY, transform=ax.transAxes)
+    ax.set_yticks([])
+    fig.savefig(path)
+    plt.close(fig)
+    return path
+
+
 def make_qr(url: str, out_dir: Path) -> Path:
     import qrcode
 
@@ -449,7 +472,7 @@ def make_qr(url: str, out_dir: Path) -> Path:
 
 
 def make_all(stats_dir, clip, url, out_dir) -> dict:
-    return make_results(stats_dir, out_dir) | {"signal": make_signal(clip, out_dir), "qr": make_qr(url, out_dir)}
+    return make_results(stats_dir, out_dir) | {"signal": make_signal(clip, out_dir), "egg": make_egg(stats_dir, out_dir), "qr": make_qr(url, out_dir)}
 ```
 
 - [ ] **Step 3: Run** `pytest tests/deck/test_figures.py -v` — Expected: 3 passed. Add `deck/build/` to `.gitignore`.
@@ -466,7 +489,7 @@ def make_all(stats_dir, clip, url, out_dir) -> dict:
 - Consumes: `theme`, `figures.make_all`, `figures.best_cnn`, `docs/deployment.md`.
 - Produces: `build(out: Path, stats_dir, clip, repo_url, web_url) -> Path`; CLI `python -m deck.build_deck` reads the URLs from `docs/deployment.md` (lines `REPO_URL: …`, `WEB_URL: …`) and writes `deck/Voice_Emotion_Recognition_Class.pptx`.
 
-Slide list (22). Section colours: part 1 blue, part 2 orange, part 3 red.
+Slide list (23). Section colours: part 1 blue, part 2 orange, part 3 red.
 
 | # | Kind | Tag · Title | Content |
 |---|---|---|---|
@@ -479,6 +502,7 @@ Slide list (22). Section colours: part 1 blue, part 2 orange, part 3 red.
 | 7 | content | DATA · The trap: testing on voices the model already knows | bullets: random split leaks speakers; 99.89 % on a 2-speaker corpus; rule: no speaker in two splits; few speakers → leave-speakers-out CV |
 | 8 | section 2 (orange) | From sound to a prediction | |
 | 9 | content | FEATURES · Turning a voice into a picture | left bullets: 16 kHz mono, 3 s window; 25 ms frames every 10 ms; 64 mel bands, dB scale, standardise; estimated laryngogram by inverse filtering — a microphone cannot measure it · right: `signal` figure |
+| 9b | content | VALIDATION · Does the estimate match a real laryngogram? | `egg` figure (speech, measured EGG, estimated flow, 40 ms) + bullets generated from `egg_validation.json`; skipped text if the file is absent |
 | 10 | content | MODEL 1 · A CNN trained from scratch | bullets: 4 × (conv-BN-ReLU ×2 → max-pool), 32→256 channels; global average pooling → dropout → FC; ~1.2 M parameters *(read from stats)*; SpecAugment + time shift |
 | 11 | content | MODEL 2 · Transfer learning: borrow a bigger network | bullets: ImageNet ResNet-18, 11 M frozen parameters; spectrogram → 3 channels; train only the new FC head *(trainable params from stats)*; why it works, when it doesn't |
 | 12 | content | MODEL 3 · Dilated CNN: see further without shrinking the picture | bullets: dilation 1-2-4-8-16-32 along time; receptive field ≈ 1.3 s with 3×3 kernels; no temporal pooling; **our own design — neither reference paper uses dilation** |
@@ -522,7 +546,7 @@ def _all_text(prs):
 
 def test_slide_count_and_sections(built):
     text = _all_text(built)
-    assert len(text) == 22
+    assert len(text) == 23
     assert sum("Your assignment" in t for t in text) == 1
 
 
@@ -660,6 +684,20 @@ def build(out: Path, stats_dir: Path, clip, repo_url: str, web_url: str) -> Path
                   ("Mel scale:", " 64 bands spaced like human hearing, in dB, standardised."),
                   ("Estimated laryngogram:", " inverse filtering strips the vocal tract to reveal the vocal-fold pulses. A real one needs neck electrodes — this is an estimate.")], O, w=5.6, size=14)
     T.picture(s, figs["signal"], 6.5, 1.5, 6.2)
+
+    s = T.content_slide(prs, "validation", "Does the estimate match a real laryngogram?", O)
+    T.picture(s, figs["egg"], 0.7, 1.5, 6.2, caption="EmoDB frame with median agreement — not a hand-picked example.")
+    egg_path = stats_dir / "egg_validation.json"
+    if egg_path.exists():
+        e = json.loads(egg_path.read_text())
+        egg_points = [f"EmoDB includes {e['n_files']} recordings with a real laryngograph channel — ground truth.",
+                      f"Pitch from our estimate vs the measured signal: {e['f0_median_rel_error'] * 100:.1f} % median error, {e['f0_gross_error_rate'] * 100:.0f} % gross errors.",
+                      f"Waveform agreement (closure events): correlation {e['waveform_corr_median']:.2f}.",
+                      "Airflow and vocal-fold contact are different physical signals — timing should match, shape need not."]
+    else:
+        egg_points = ["EmoDB includes recordings with a real laryngograph channel — ground truth for our estimate.",
+                      "Validation has not been run for this build."]
+    T.bullets(s, egg_points, O, x=7.2, w=5.5, size=14)
 
     s = T.content_slide(prs, "model 1", "A CNN trained from scratch", O)
     T.bullets(s, ["Four blocks: two 3×3 convolutions + batch-norm + ReLU, then 2×2 max-pooling; 32 → 64 → 128 → 256 channels.",

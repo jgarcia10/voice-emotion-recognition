@@ -109,10 +109,13 @@ Every architecture is trained once per language and once on the pooled multiling
    the project's own design and is presented as such.
 4. **Fully connected networks** on the handcrafted vector — one multi-class MLP, plus six
    one-vs-rest binary MLPs, one per big-six emotion.
-5. **Transformer (exploration)** — frozen self-supervised speech encoder (wav2vec 2.0 /
+5. **Fusion CNN** — two branches after Mengist et al.: the scratch CNN on the spectrogram
+   and a fully connected branch on the handcrafted vector, concatenated → Dense(128) →
+   Dropout(0.4) → classes.
+6. **Transformer (exploration)** — frozen self-supervised speech encoder (wav2vec 2.0 /
    HuBERT / emotion2vec), mean-pooled embeddings cached to disk, small MLP head. Full
    fine-tuning is GPU-phase work.
-6. **Diffusion (exploration, GPU phase)** — class-conditional diffusion model over
+7. **Diffusion (exploration, GPU phase)** — class-conditional diffusion model over
    log-mel spectrograms, used as data augmentation; reported as the change in the scratch
    CNN's scores with and without synthetic samples.
 
@@ -129,6 +132,11 @@ evaluated on every other language's test set.
 
 `ser/evaluate.py` writes `web/public/stats/index.json` and one JSON per run. The Stats
 and Comparison pages read only these files, so they work without the API.
+
+Laryngogram validation: EmoDB's `wav_laryng/` recordings carry a measured EGG channel.
+`ser/egg_validation.py` runs the IAIF estimator on the speech channel and reports F0
+agreement and closure-event correlation against the measurement, to
+`web/public/stats/egg_validation.json`. The estimator is not tuned against this number.
 
 ## 8. API
 

@@ -357,11 +357,13 @@ def analyse(y: np.ndarray, registry, model_ids: list[str]) -> dict:
     for run_id in model_ids:
         model, card = registry.get(run_id)
         t1 = time.perf_counter()
+        mel_x = torch.from_numpy(mel_fixed)[None, None]
         if card["input_kind"] == "mel":
-            x = torch.from_numpy(mel_fixed)[None, None]
+            x = mel_x
         else:
             mean, std = np.asarray(card["scaler"]["mean"]), np.asarray(card["scaler"]["std"])
-            x = torch.from_numpy(((feat - mean) / std).astype(np.float32))[None]
+            feat_x = torch.from_numpy(((feat - mean) / std).astype(np.float32))[None]
+            x = [mel_x, feat_x] if card["input_kind"] == "both" else feat_x
         with torch.no_grad():
             probs = _probs(card["arch"], model(x))[0].numpy()
         predictions.append(dict(
@@ -544,7 +546,7 @@ app = create_app() if os.environ.get("SER_EAGER_APP", "1") == "1" and Path(
 - Create: `api/Dockerfile`, `.dockerignore`, `scripts/deploy_api.sh`
 
 **Interfaces:**
-- Consumes: `api/weights/` populated by Plan 1 Task 11.
+- Consumes: `api/weights/` populated by Plan 1 Task 13.
 - Produces: a public HTTPS base URL for the API, recorded in `docs/deployment.md` as `API_URL`.
 
 - [ ] **Step 1: Write `.dockerignore`**
@@ -592,7 +594,7 @@ curl -s localhost:8000/health
 curl -s -F audio=@data/raw/emodb/wav/03a01Wa.wav -F models=scratch_cnn_de localhost:8000/predict | python -c "import json,sys; d=json.load(sys.stdin); print(d['predictions'][0]['top'], d['timings'])"
 docker stop ser-api
 ```
-Expected: `{"status":"ok","models":25}`, then a predicted label (the clip is anger) and `total_ms` under ~3000.
+Expected: `{"status":"ok","models":30}`, then a predicted label (the clip is anger) and `total_ms` under ~3000.
 
 - [ ] **Step 4: Write `scripts/deploy_api.sh`**
 
@@ -632,7 +634,7 @@ echo "https://$(az containerapp show -n "$APP" -g "$RG" --query properties.confi
 az extension add --name containerapp --upgrade -y
 ACR=serdemo$RANDOM scripts/deploy_api.sh      # note the ACR name; reuse it on every later run
 ```
-Expected: prints the API URL. `curl -s <API_URL>/health` returns `{"status":"ok","models":25}` (first call may take 10–30 s: cold start).
+Expected: prints the API URL. `curl -s <API_URL>/health` returns `{"status":"ok","models":30}` (first call may take 10–30 s: cold start).
 
 - [ ] **Step 6: Record** the ACR name and `API_URL` in `docs/deployment.md`, with the redeploy command `ACR=<name> ALLOWED_ORIGINS=<web url> scripts/deploy_api.sh`.
 
@@ -1191,7 +1193,7 @@ export type Analysis = {
 
 export const ARCH_LABEL: Record<string, string> = {
   scratch_cnn: 'CNN from scratch', resnet_ft: 'Fine-tuned ResNet-18', dilated_cnn: 'Dilated CNN',
-  mlp: 'Fully connected', mlp_ovr: 'FC one-vs-rest detectors',
+  fusion_cnn: 'Fusion CNN (spectrogram + features)', mlp: 'Fully connected', mlp_ovr: 'FC one-vs-rest detectors',
 }
 export const LANG_LABEL: Record<string, string> = { de: 'German', en: 'English', es: 'Spanish', pt: 'Portuguese', multi: 'Multilingual' }
 
@@ -1371,7 +1373,7 @@ export default function Demo({ onEmotion }: { onEmotion: (color?: string) => voi
   }, [])
 
   const available = useMemo(() => models.filter((m) => m.language === language), [models, language])
-  useEffect(() => setChosen(available.filter((m) => m.input_kind === 'mel').map((m) => m.id)), [available])
+  useEffect(() => setChosen(available.filter((m) => m.input_kind !== 'feat').map((m) => m.id)), [available])
 
   const run = async (audio: Blob) => {
     if (!chosen.length) { setPhase('error'); return setMessage('Pick at least one model.') }
@@ -1748,7 +1750,7 @@ import { Glass } from '../components/Glass'
 import { ARCH_LABEL, LANG_LABEL } from '../lib/api'
 import { fetchIndex, pct, type StatsIndex } from '../lib/stats'
 
-const ARCH_COLOR: Record<string, string> = { scratch_cnn: '#7c8cff', resnet_ft: '#22d3ee', dilated_cnn: '#f472b6', mlp: '#fbbf24', mlp_ovr: '#84cc16' }
+const ARCH_COLOR: Record<string, string> = { scratch_cnn: '#7c8cff', resnet_ft: '#22d3ee', dilated_cnn: '#f472b6', fusion_cnn: '#a855f7', mlp: '#fbbf24', mlp_ovr: '#84cc16' }
 const shade = (v: number) => ({ background: `rgba(124,140,255,${0.06 + v * 0.85})`, color: v > 0.55 ? '#0b1020' : 'var(--text)' })
 
 export default function Compare() {
@@ -1839,7 +1841,8 @@ export default function Compare() {
   3. **Datasets** — table: EmoDB (German, 535 clips, 10 speakers, citation required), RAVDESS (English, 1,440, CC BY-NC-SA 4.0), CREMA-D (English, 7,442, ODbL), MESD (Mexican Spanish, ~1,150, CC BY 4.0, no speaker ids), emoUERJ (Brazilian Portuguese, 377, CC BY 4.0, 4 emotions).
   4. **Why the numbers look lower than some papers** — speaker-independent evaluation; the 99.89 % TESS figure comes from a two-speaker corpus.
   5. **Papers** — the two inspiration papers with links, and Burkhardt et al. 2005 for EmoDB.
-  6. **Privacy** — "Your recording is sent to the model server, analysed in memory and discarded. Nothing is stored."
+  6. **Does the estimate hold up?** — read `/stats/egg_validation.json` (Plan 1 Task 12) with a `useEffect` fetch and show, when present: files compared, median relative F0 error, gross F0 error rate and median waveform correlation (each via `pct`), under the sentence "EmoDB ships real laryngograph recordings. We ran our estimator on the audio channel and compared it with the measured signal." Render nothing if the file is missing.
+  7. **Privacy** — "Your recording is sent to the model server, analysed in memory and discarded. Nothing is stored."
 
 ```tsx
 import { Glass } from '../components/Glass'

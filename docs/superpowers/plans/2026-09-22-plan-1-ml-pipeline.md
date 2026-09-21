@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A Python package `ser` that downloads the emotional-speech corpora, extracts features, trains four model families per language and multilingual on CPU, and writes evaluation JSON plus exported weights for the API and web app.
+**Goal:** A Python package `ser` that downloads the emotional-speech corpora, extracts features, trains five model families per language and multilingual on CPU, and writes evaluation JSON plus exported weights for the API and web app.
 
 **Architecture:** One package with three layers — `ser.data` (corpora → manifest with speaker-independent splits), `ser.features` (pure functions on a 16 kHz waveform, shared with the API), `ser.models` (one `nn.Module` per file behind a `build_model` registry). `ser.train`, `ser.evaluate` and `ser.export` are thin CLIs over those layers. Features are cached on disk so every architecture trains from the same arrays.
 
@@ -46,6 +46,8 @@ ser/models/scratch_cnn.py
 ser/models/resnet_ft.py
 ser/models/dilated_cnn.py
 ser/models/mlp.py
+ser/models/fusion_cnn.py      two-branch spectrogram + handcrafted features (Task 11)
+ser/egg_validation.py          IAIF estimate vs EmoDB's measured laryngogram (Task 12)
 ser/torch_data.py              MelDataset, FeatDataset, spec_augment
 ser/train.py                   train_run(), CLI
 ser/evaluate.py                metrics, latency, stats JSON, cross-lingual matrix
@@ -1991,7 +1993,328 @@ Note on the diagonal of the cross-lingual matrix: for a `cv5` language the diago
 
 ---
 
-### Task 11: Export weights and run every experiment
+### Task 11: Fusion CNN (spectrogram + handcrafted features)
+
+**Files:**
+- Create: `ser/models/fusion_cnn.py`, `tests/test_fusion.py`
+- Modify: `ser/models/__init__.py`, `ser/torch_data.py`, `ser/train.py`, `ser/evaluate.py`
+
+**Interfaces:**
+- Consumes: `ScratchCNN.features`, `MelDataset`, `feature_scaler`, `fit`, `predict`.
+- Produces:
+  - `FusionCNN(n_classes, n_features=73)`; `forward(x)` where `x` is a pair `(mel (B,1,64,T), feat (B,73))` → logits `(B, n_classes)`.
+  - `ARCHS` gains `"fusion_cnn"`; `INPUT_KIND["fusion_cnn"] = "both"`.
+  - `FusionDataset(df, classes, mean, std, augment)` → `((mel, feat), int)`. PyTorch's default collate turns this into `[mel_batch, feat_batch]`, which `forward` unpacks — so `fit` and `predict` keep calling `model(x)` unchanged.
+  - `card.json` `scaler` is populated for every arch whose `INPUT_KIND` is not `"mel"`.
+
+This follows Mengist et al. (Sci. Rep. 2026): a 2-D CNN branch on the spectrogram and a second branch on handcrafted "local" features, concatenated → Dense(128) → Dropout(0.4) → softmax. One deliberate difference, recorded in the module docstring: their second branch is a 1-D CNN over a frame-level feature sequence; ours are utterance-level statistics (a 73-vector with no time axis), so the second branch is fully connected.
+
+- [ ] **Step 1: Write the failing tests** — `tests/test_fusion.py`
+
+```python
+import json
+
+import numpy as np
+import torch
+
+from ser.models import INPUT_KIND, build_model, count_trainable
+
+
+def test_fusion_forward_and_kind():
+    assert INPUT_KIND["fusion_cnn"] == "both"
+    model = build_model("fusion_cnn", n_classes=7).eval()
+    with torch.no_grad():
+        out = model([torch.randn(2, 1, 64, 301), torch.randn(2, 73)])
+    assert out.shape == (2, 7)
+    assert count_trainable(model) < 2_000_000
+
+
+def test_fusion_uses_both_branches():
+    model = build_model("fusion_cnn", n_classes=4).eval()
+    mel, feat = torch.randn(1, 1, 64, 301), torch.randn(1, 73)
+    with torch.no_grad():
+        base = model([mel, feat])
+        assert not torch.allclose(base, model([mel, feat + 1.0]))
+        assert not torch.allclose(base, model([mel + 1.0, feat]))
+
+
+def test_fusion_trains_and_saves_scaler(tiny_world):
+    from ser import train
+    out = train.train_run("fusion_cnn", "de", epochs=1)
+    card = json.loads((out / "card.json").read_text())
+    assert card["input_kind"] == "both" and len(card["scaler"]["mean"]) == 73
+    probs = np.load(out / "test_predictions.npz")["probs"]
+    assert np.allclose(probs.sum(1), 1, atol=1e-4)
+```
+
+Move the `tiny_world` fixture from `tests/test_train_smoke.py` into `tests/conftest.py` (unchanged) so both test files share it.
+
+Run: `pytest tests/test_fusion.py -v` — Expected: FAIL, `KeyError: 'fusion_cnn'`.
+
+- [ ] **Step 2: Implement `ser/models/fusion_cnn.py`**
+
+```python
+import torch
+from torch import nn
+
+from ser.models.scratch_cnn import ScratchCNN
+
+
+class FusionCNN(nn.Module):
+    """Two-branch network after Mengist et al. (Sci. Rep. 2026).
+
+    Branch 1: 2-D CNN on the log-mel spectrogram. Branch 2: handcrafted features.
+    Their branch 2 is a 1-D CNN over frame-level features; ours are utterance-level
+    statistics with no time axis, so branch 2 is fully connected.
+    Fusion head as in the paper: concat -> Dense(128) -> Dropout(0.4) -> classes.
+    """
+
+    def __init__(self, n_classes: int, n_features: int = 73, width: int = 32):
+        super().__init__()
+        self.spec = nn.Sequential(ScratchCNN(n_classes, width).features, nn.AdaptiveAvgPool2d(1), nn.Flatten())
+        self.local = nn.Sequential(
+            nn.Linear(n_features, 128), nn.BatchNorm1d(128), nn.ReLU(inplace=True), nn.Dropout(0.3),
+            nn.Linear(128, 64), nn.ReLU(inplace=True),
+        )
+        self.head = nn.Sequential(
+            nn.Linear(width * 8 + 64, 128), nn.ReLU(inplace=True), nn.Dropout(0.4), nn.Linear(128, n_classes)
+        )
+
+    def forward(self, x):
+        mel, feat = x
+        return self.head(torch.cat([self.spec(mel), self.local(feat)], dim=1))
+```
+
+- [ ] **Step 3: Register it** — in `ser/models/__init__.py`: import `FusionCNN`; append `"fusion_cnn"` to `ARCHS`; add `"fusion_cnn": "both"` to `INPUT_KIND`; in `build_model` add before the `raise`:
+
+```python
+    if arch == "fusion_cnn":
+        return FusionCNN(n_classes, n_features)
+```
+
+- [ ] **Step 4: Dataset** — append to `ser/torch_data.py`:
+
+```python
+class FusionDataset(Dataset):
+    def __init__(self, df, classes, mean, std, augment=False, seed=0):
+        self.mel = MelDataset(df, classes, augment=augment, seed=seed)
+        self.feat = FeatDataset(df, classes, mean, std)
+        self.y = self.mel.y
+
+    def __len__(self):
+        return len(self.y)
+
+    def __getitem__(self, i):
+        return (self.mel[i][0], self.feat[i][0]), self.y[i]
+```
+
+- [ ] **Step 5: Training** — in `ser/train.py`:
+  - import `FusionDataset`; add `"fusion_cnn": 40` to `DEFAULT_EPOCHS`.
+  - Replace `_dataset` with:
+
+```python
+def _dataset(arch, df, classes, scaler, augment):
+    kind = INPUT_KIND[arch]
+    if kind == "mel":
+        return MelDataset(df, classes, augment=augment, seed=SEED)
+    mean, std = np.asarray(scaler["mean"]), np.asarray(scaler["std"])
+    if kind == "both":
+        return FusionDataset(df, classes, mean, std, augment=augment, seed=SEED)
+    return FeatDataset(df, classes, mean, std)
+```
+
+  - In `fit`, change the scaler condition from `INPUT_KIND[arch] == "feat"` to `INPUT_KIND[arch] != "mel"`.
+  - In `tests/test_train_smoke.py`, change the last assertion to `assert (INPUT_KIND[arch] != "mel") == bool(card["scaler"])` and import `INPUT_KIND`.
+
+- [ ] **Step 6: Latency** — in `ser/evaluate.py` `_latency_ms`, replace the `x = …` line with:
+
+```python
+    kind = INPUT_KIND[arch]
+    mel, feat = torch.randn(1, 1, 64, 301), torch.randn(1, 73)
+    x = mel if kind == "mel" else feat if kind == "feat" else [mel, feat]
+```
+
+- [ ] **Step 7: Run** `pytest tests -v` — Expected: everything passes, including the now 6-arch parametrised smoke test. `tests/test_models.py::test_forward_shape` needs the same three-way input choice as Step 6; update it.
+
+- [ ] **Step 8: Commit** — `git add ser tests && git commit -m "feat: two-branch fusion CNN after Mengist et al."`
+
+---
+
+### Task 12: Validate the estimated laryngogram against EmoDB's real EGG
+
+**Files:**
+- Create: `ser/egg_validation.py`, `tests/test_egg_validation.py`
+
+**Interfaces:**
+- Consumes: `glottal_flow`, `f0_contour`, `F0_HOP`.
+- Produces:
+  - `compare(speech: np.ndarray, egg: np.ndarray) -> dict | None` — per-file metrics, `None` if fewer than 5 frames are voiced in both channels.
+  - `validate(root: Path, n_jobs=-1) -> dict` — aggregate, written by the CLI to `web/public/stats/egg_validation.json`:
+    ```
+    {n_files, n_frames,
+     f0_median_rel_error, f0_gross_error_rate,      # gross = relative error > 20 %
+     voicing_agreement,
+     waveform_corr_median, waveform_corr_q25, waveform_corr_q75,
+     example: {file, sr, speech: float[640], egg: float[640], flow: float[640]}}
+    ```
+  - CLI `python -m ser.egg_validation` — downloads `https://database.syntheticspeech.de/emodb.zip` (113 MB) to `data/raw/emodb_egg/` if absent, then validates every stereo file under `wav_laryng/`.
+
+Background: the laryngograph (EGG) measures vocal-fold *contact*, the IAIF output estimates glottal *airflow*. They are not the same signal — contact is high when flow is low, and EGG polarity differs between devices — so they are compared in two polarity-free ways: (1) the fundamental frequency each implies, frame by frame; (2) the peak absolute normalised cross-correlation of their time derivatives within ± 5 ms, which asks whether glottal closure events line up. Files: stereo 16 kHz, left = speech, right = EGG.
+
+- [ ] **Step 1: Write the failing tests** — `tests/test_egg_validation.py`
+
+```python
+import numpy as np
+import soundfile as sf
+
+from ser import egg_validation as ev
+
+
+def _fake_egg(f0, n, sr=16000):
+    t = np.arange(n) / sr
+    return (0.5 * np.sign(np.sin(2 * np.pi * f0 * t)) * np.abs(np.sin(2 * np.pi * f0 * t)) ** 0.3).astype(np.float32)
+
+
+def test_compare_on_synthetic_pair(vowel):
+    y, f0 = vowel
+    m = ev.compare(y, _fake_egg(f0, len(y)))
+    assert m["f0_rel_error"] < 0.03 and m["voicing_agreement"] > 0.8
+    assert 0.3 < m["waveform_corr"] <= 1.0
+    assert len(m["example"]["flow"]) == len(m["example"]["egg"]) == 640
+
+
+def test_compare_detects_pitch_mismatch(vowel):
+    y, f0 = vowel
+    assert ev.compare(y, _fake_egg(f0 * 1.5, len(y)))["f0_rel_error"] > 0.2
+
+
+def test_compare_returns_none_without_voicing():
+    rng = np.random.default_rng(0)
+    noise = (rng.standard_normal(16000) * 0.05).astype(np.float32)
+    assert ev.compare(noise, noise) is None
+
+
+def test_validate_aggregates_stereo_files(tmp_path, vowel):
+    y, f0 = vowel
+    d = tmp_path / "wav_laryng"
+    d.mkdir()
+    for i in range(2):
+        sf.write(d / f"0{i}a01Faxx.wav", np.stack([y, _fake_egg(f0, len(y))], axis=1), 16000)
+    sf.write(d / "mono.wav", y, 16000)                       # ignored: not stereo
+    out = ev.validate(tmp_path, n_jobs=1)
+    assert out["n_files"] == 2 and out["f0_gross_error_rate"] < 0.05
+    assert out["waveform_corr_q25"] <= out["waveform_corr_median"] <= out["waveform_corr_q75"]
+```
+
+Run: `pytest tests/test_egg_validation.py -v` — Expected: FAIL on import.
+
+- [ ] **Step 2: Implement `ser/egg_validation.py`**
+
+```python
+import json
+from pathlib import Path
+
+import numpy as np
+import soundfile as sf
+from joblib import Parallel, delayed
+from scipy.signal import correlate
+
+from ser.config import DATA_DIR, SR, STATS_DIR
+from ser.features import F0_HOP, f0_contour, glottal_flow
+
+SEG = 640            # 40 ms
+MAX_LAG = 80         # 5 ms
+URL = "https://database.syntheticspeech.de/emodb.zip"
+
+
+def _norm(x):
+    x = x - x.mean()
+    n = np.linalg.norm(x)
+    return x / n if n > 0 else x
+
+
+def _peak_corr(a, b):
+    c = correlate(_norm(np.diff(a)), _norm(np.diff(b)), mode="full")
+    mid = len(c) // 2
+    return float(np.max(np.abs(c[mid - MAX_LAG:mid + MAX_LAG + 1])))
+
+
+def compare(speech: np.ndarray, egg: np.ndarray):
+    speech = speech / (np.max(np.abs(speech)) or 1.0)
+    egg = egg / (np.max(np.abs(egg)) or 1.0)
+    f0_a, v_a = f0_contour(speech.astype(np.float32))
+    f0_e, v_e = f0_contour(egg.astype(np.float32))
+    both = np.flatnonzero(v_a & v_e)
+    if len(both) < 5:
+        return None
+    rel = np.abs(f0_a[both] - f0_e[both]) / f0_e[both]
+    flow = glottal_flow(speech.astype(np.float32))
+    starts = [i * F0_HOP for i in both if i * F0_HOP + SEG <= len(speech)]
+    corrs = [_peak_corr(flow[s:s + SEG], egg[s:s + SEG]) for s in starts]
+    if not corrs:
+        return None
+    best = starts[int(np.argsort(corrs)[len(corrs) // 2])]           # the median frame: representative, not cherry-picked
+    seg = slice(best, best + SEG)
+    return dict(
+        f0_rel_error=float(np.median(rel)), f0_gross=float(np.mean(rel > 0.2)), n_frames=int(len(both)),
+        voicing_agreement=float(np.mean(v_a == v_e)), waveform_corr=float(np.median(corrs)),
+        example=dict(sr=SR, speech=np.round(speech[seg], 3).tolist(), egg=np.round(egg[seg], 3).tolist(),
+                     flow=np.round(flow[seg], 3).tolist()),
+    )
+
+
+def _one(path: Path):
+    y, sr = sf.read(path, dtype="float32", always_2d=True)
+    if y.shape[1] != 2 or sr != SR:
+        return None
+    m = compare(y[:, 0], y[:, 1])
+    return None if m is None else m | {"file": path.name}
+
+
+def validate(root: Path, n_jobs: int = -1) -> dict:
+    files = sorted(Path(root).rglob("wav_laryng/*.wav"))
+    rows = [r for r in Parallel(n_jobs=n_jobs)(delayed(_one)(p) for p in files) if r]
+    if not rows:
+        raise SystemExit(f"no usable stereo files under {root}")
+    w = np.array([r["n_frames"] for r in rows], dtype=float)
+    corr = np.array([r["waveform_corr"] for r in rows])
+    median_file = rows[int(np.argsort(corr)[len(corr) // 2])]
+    return dict(
+        n_files=len(rows), n_frames=int(w.sum()),
+        f0_median_rel_error=float(np.median([r["f0_rel_error"] for r in rows])),
+        f0_gross_error_rate=float(np.average([r["f0_gross"] for r in rows], weights=w)),
+        voicing_agreement=float(np.average([r["voicing_agreement"] for r in rows], weights=w)),
+        waveform_corr_median=float(np.median(corr)),
+        waveform_corr_q25=float(np.quantile(corr, 0.25)), waveform_corr_q75=float(np.quantile(corr, 0.75)),
+        example=median_file["example"] | {"file": median_file["file"]},
+    )
+
+
+if __name__ == "__main__":
+    from ser.data.download import _fetch_zip
+
+    root = DATA_DIR / "raw" / "emodb_egg"
+    if not any(root.rglob("wav_laryng/*.wav")):
+        root.mkdir(parents=True, exist_ok=True)
+        _fetch_zip(URL, root)
+    result = validate(root)
+    STATS_DIR.mkdir(parents=True, exist_ok=True)
+    (STATS_DIR / "egg_validation.json").write_text(json.dumps(result))
+    print({k: v for k, v in result.items() if k != "example"})
+```
+
+- [ ] **Step 3: Run** `pytest tests/test_egg_validation.py -v` — Expected: 4 passed.
+
+- [ ] **Step 4: Run on the real recordings** — `python -m ser.egg_validation` (816 files; a few minutes on all cores).
+Expected: `n_files` near 816. Report whatever comes out. As orientation only: pitch from audio and from EGG normally agrees to within a few percent with a gross-error rate under ~10 %; the waveform correlation will be moderate, because airflow and contact are different physical quantities. A low correlation is a finding to report, not a bug to tune away — do **not** adjust IAIF parameters to raise this number, since the same code produced the training features. If `n_files` is 0, print `sf.info()` for three files: the channel layout or sample rate differs from the README, and `_one` must be corrected to match.
+
+- [ ] **Step 5: Record** the printed metrics in `docs/results.md` under "Estimated vs measured laryngogram", with one sentence of interpretation.
+
+- [ ] **Step 6: Commit** — `git add ser tests web/public/stats/egg_validation.json docs && git commit -m "feat: validate IAIF glottal estimate against EmoDB laryngograph recordings"`
+
+---
+
+### Task 13: Export weights and run every experiment
 
 **Files:**
 - Create: `ser/export.py`, `scripts/run_all.sh`, `tests/test_export.py`
@@ -2105,7 +2428,7 @@ if __name__ == "__main__":
 #!/usr/bin/env bash
 # Train every (architecture, language) pair on CPU, then evaluate and export.
 set -euo pipefail
-ARCHS="${ARCHS:-mlp mlp_ovr scratch_cnn dilated_cnn resnet_ft}"
+ARCHS="${ARCHS:-mlp mlp_ovr scratch_cnn dilated_cnn fusion_cnn resnet_ft}"
 LANGS="${LANGS:-de en es pt multi}"
 mkdir -p runs/logs
 for arch in $ARCHS; do
@@ -2123,7 +2446,7 @@ python -m ser.export
 - [ ] **Step 6: Run everything**
 
 Run: `scripts/run_all.sh` (start it in the background; MLPs finish in minutes, the CNN × multilingual runs are the long ones).
-Expected: 25 run directories, `web/public/stats/index.json` with 25 runs, `api/weights/index.json` with 25 entries.
+Expected: 30 run directories (6 architectures × 5 language sets), `web/public/stats/index.json` with 30 runs, `api/weights/index.json` with 30 entries.
 
 - [ ] **Step 7: Review the numbers before trusting them**
 
