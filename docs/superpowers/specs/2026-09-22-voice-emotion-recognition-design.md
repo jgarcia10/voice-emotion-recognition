@@ -104,8 +104,9 @@ Every architecture is trained once per language and once on the pooled multiling
 2. **Fine-tuned CNN** — ImageNet ResNet-18, mel replicated to 3 channels, backbone
    frozen, only the new fully connected head is trained.
 3. **Dilated CNN** — stacked 2-D convolutions with increasing dilation along time,
-   following the dilation scheme of the inspiration papers; no pooling until the end so
-   the receptive field grows without losing resolution.
+   rates 1, 2, 4, 8, 16, 32; no temporal pooling, so the receptive field grows without
+   losing resolution. Neither inspiration paper uses dilation (`docs/papers.md`); this is
+   the project's own design and is presented as such.
 4. **Fully connected networks** on the handcrafted vector — one multi-class MLP, plus six
    one-vs-rest binary MLPs, one per big-six emotion.
 5. **Transformer (exploration)** — frozen self-supervised speech encoder (wav2vec 2.0 /
@@ -195,8 +196,23 @@ is built after the app is live.
 
 ## 11. Dataset selection
 
-See `docs/datasets.md` — filled from verified download checks before any training code
-is written.
+Verified by scripted download on 2026-09-22; full notes in `docs/datasets.md`.
+
+| Language | Corpus | Clips | Speakers | Classes available |
+|---|---|---|---|---|
+| German | EmoDB | 535 | 10 | big six minus surprise, + neutral, + boredom |
+| English | RAVDESS + CREMA-D | 1,440 + 7,442 | 24 + 91 | big six + neutral (surprise from RAVDESS only) |
+| Spanish | MESD | ~1,150 | no speaker ids | big six minus surprise, + neutral |
+| Portuguese | emoUERJ | 377 | 8 | happiness, anger, sadness, neutral |
+
+No openly downloadable Spanish or Portuguese corpus carries the full big six: the ones
+that do (EmoMatchSpanishDB, VERBO) require a request to their authors. Portuguese is
+therefore a 4-class problem, and the comparison page groups results by class count
+rather than ranking all languages on one axis.
+
+MESD is the one exception to the "identifies speakers" selection rule: it is the only
+scriptable Spanish corpus. It is split by pseudo-speaker (voice type × word list) and
+every Spanish result is flagged `speaker_independent: false`, in the JSON and in the UI.
 
 ## 12. Order of work
 
