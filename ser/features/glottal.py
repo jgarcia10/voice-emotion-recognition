@@ -26,15 +26,28 @@ def _integrate(x: np.ndarray) -> np.ndarray:
 
 
 def _iaif_frame(x: np.ndarray, p_vt: int, p_gl: int = 4) -> np.ndarray:
+    # Every lfilter/_integrate call starts from zero state, which rings for
+    # roughly p_vt+1 samples at the start of each frame (COVAREP iaif.m's
+    # fix): prepend a linear ramp so the transient decays inside the ramp,
+    # run every filtering step on the ramp-extended signal, and strip the
+    # ramp back off before estimating LPC coefficients or returning the flow.
+    ramp_len = p_vt + 1
+    x_ramp = np.linspace(-x[0], x[0], ramp_len)
+    xe = np.concatenate([x_ramp, x])
+
     g1 = _lpc(x, 1)                                   # coarse glottal tilt
-    vt1 = _lpc(lfilter(g1, [1.0], x), p_vt)           # first vocal-tract estimate
-    flow1 = _integrate(lfilter(vt1, [1.0], x))
-    g2 = _lpc(flow1, p_gl)                            # refined glottal model
-    vt2 = _lpc(_integrate(lfilter(g2, [1.0], x)), p_vt)
-    return _integrate(lfilter(vt2, [1.0], x))
+    s1 = lfilter(g1, [1.0], xe)
+    vt1 = _lpc(s1[ramp_len:], p_vt)                   # first vocal-tract estimate
+    flow1 = _integrate(lfilter(vt1, [1.0], xe))
+    g2 = _lpc(flow1[ramp_len:], p_gl)                 # refined glottal model
+    vt2 = _lpc(_integrate(lfilter(g2, [1.0], xe))[ramp_len:], p_vt)
+    flow2 = _integrate(lfilter(vt2, [1.0], xe))
+    return flow2[ramp_len:]
 
 
 def glottal_flow(y: np.ndarray, sr: int = SR) -> np.ndarray:
+    if sr != SR:
+        raise ValueError(f"expected {SR} Hz audio, got {sr}")
     if not np.any(y):
         return np.zeros_like(y, dtype=np.float32)
     b, a = butter(4, 70 / (sr / 2), btype="high")
@@ -57,7 +70,9 @@ def glottal_flow(y: np.ndarray, sr: int = SR) -> np.ndarray:
     return (g / peak if peak > 0 else g).astype(np.float32)
 
 
-def f0_contour(y: np.ndarray, sr: int = SR):
+def f0_contour(y: np.ndarray, sr: int = SR) -> tuple[np.ndarray, np.ndarray]:
+    if sr != SR:
+        raise ValueError(f"expected {SR} Hz audio, got {sr}")
     f0, voiced, _ = librosa.pyin(
         y, fmin=65, fmax=500, sr=sr, frame_length=1024, hop_length=F0_HOP
     )
