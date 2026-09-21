@@ -1,0 +1,21 @@
+# reference talk (personal, ~100 MB) — style source only
+Garcia_EmPRISE_Talk_vFinal.pptx
+
+# data & artifacts
+data/
+runs/
+*.pt
+*.ckpt
+
+# python
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+
+# node
+node_modules/
+dist/
+
+.env
+.env.*
