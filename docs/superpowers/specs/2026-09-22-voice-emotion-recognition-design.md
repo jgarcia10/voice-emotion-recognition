@@ -117,7 +117,7 @@ Every architecture is trained once per language and once on the pooled multiling
    CNN's scores with and without synthetic samples.
 
 Training: AdamW, cosine schedule, early stopping on validation unweighted recall,
-class-weighted cross-entropy, SpecAugment and light noise/gain augmentation for the CNNs,
+class-weighted cross-entropy, SpecAugment and random time shift for the CNNs,
 fixed seeds.
 
 ## 7. Evaluation

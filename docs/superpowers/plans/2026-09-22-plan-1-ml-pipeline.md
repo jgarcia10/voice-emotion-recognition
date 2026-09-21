@@ -1309,7 +1309,7 @@ Expected: `failed` is zero or a handful. If more than 1 % fail, stop and inspect
   - `INPUT_KIND: dict[str, str]` — `"mel"` for the three CNNs, `"feat"` for `mlp` and `mlp_ovr`.
   - `build_model(arch: str, n_classes: int, n_features: int = 73) -> nn.Module`
   - CNN `forward(x)`: `x` is `(B, 1, 64, T)` → logits `(B, n_classes)`.
-  - MLP `forward(x)`: `x` is `(B, 73)` → logits `(B, n_classes)`. `mlp_ovr` has the same signature; its logits are independent per-class detectors trained with `BCEWithLogitsLoss`.
+  - MLP `forward(x)`: `x` is `(B, 73)` → logits `(B, n_classes)`. `mlp_ovr` has the same signature but is one separate binary MLP per emotion (no shared weights), trained with `BCEWithLogitsLoss`; its logits are concatenated.
   - `count_trainable(model) -> int`
 
 Dilated design: six 3×3 conv blocks with time-axis dilation 1, 2, 4, 8, 16, 32 and no pooling along time, so the receptive field spans ~1.3 s at 10 ms hop while frame resolution is preserved; frequency is halved by stride in blocks 2, 4 and 6. Neither inspiration paper uses dilated convolutions (see `docs/papers.md`), so this schedule is the project's own design — the standard exponential schedule from WaveNet/TCN work — and the presentation must present it as such, not as a reproduction.
@@ -1480,13 +1480,28 @@ class MLP(nn.Module):
 
     def forward(self, x):
         return self.net(x)
+
+
+class OneVsRestMLP(nn.Module):
+    """One independent binary MLP per emotion; logits concatenated to (B, n_classes)."""
+
+    def __init__(self, n_features: int, n_classes: int):
+        super().__init__()
+        self.detectors = nn.ModuleList(
+            MLP(n_features, 1, hidden=(128, 64)) for _ in range(n_classes)
+        )
+
+    def forward(self, x):
+        return torch.cat([d(x) for d in self.detectors], dim=1)
 ```
+
+(`ser/models/mlp.py` starts with `import torch` and `from torch import nn`.)
 
 - [ ] **Step 6: Implement `ser/models/__init__.py`**
 
 ```python
 from ser.models.dilated_cnn import DilatedCNN
-from ser.models.mlp import MLP
+from ser.models.mlp import MLP, OneVsRestMLP
 from ser.models.resnet_ft import ResNetFT
 from ser.models.scratch_cnn import ScratchCNN
 
@@ -1502,8 +1517,10 @@ def build_model(arch: str, n_classes: int, n_features: int = 73):
         return ResNetFT(n_classes)
     if arch == "dilated_cnn":
         return DilatedCNN(n_classes)
-    if arch in ("mlp", "mlp_ovr"):
+    if arch == "mlp":
         return MLP(n_features, n_classes)
+    if arch == "mlp_ovr":
+        return OneVsRestMLP(n_features, n_classes)
     raise KeyError(arch)
 
 
