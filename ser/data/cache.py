@@ -9,7 +9,6 @@ from ser.features import f0_contour, feature_vector, glottal_flow, load_audio, l
 
 
 def cache_one(utt_id: str, path: str) -> bool:
-    warnings.filterwarnings("ignore")
     mel_path = CACHE_DIR / "mel" / f"{utt_id}.npy"
     feat_path = CACHE_DIR / "feat" / f"{utt_id}.npy"
     if mel_path.exists() and feat_path.exists():
@@ -18,11 +17,14 @@ def cache_one(utt_id: str, path: str) -> bool:
         y = load_audio(path, min_seconds=0.2)
     except Exception:
         return False
-    f0, voiced = f0_contour(y)
-    vec = feature_vector(y, f0=f0, voiced=voiced, flow=glottal_flow(y))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        f0, voiced = f0_contour(y)
+        vec = feature_vector(y, f0=f0, voiced=voiced, flow=glottal_flow(y))
+        mel = log_mel(y).astype(np.float16)
     mel_path.parent.mkdir(parents=True, exist_ok=True)
     feat_path.parent.mkdir(parents=True, exist_ok=True)
-    np.save(mel_path, log_mel(y).astype(np.float16))
+    np.save(mel_path, mel)
     np.save(feat_path, vec)
     return True
 
