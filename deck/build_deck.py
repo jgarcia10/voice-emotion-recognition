@@ -11,6 +11,7 @@ RUBRIC = [("Working live demo (record → prediction)", 30), ("Model quality and
           ("Code and repository quality", 20), ("Spectrogram / signal visualisation in the app", 15),
           ("README: method, results, who did what", 10)]
 AUTHOR = "Juan José García Cárdenas"
+EGG_CORR_BASELINE = 0.36  # median waveform correlation on unrelated smooth signals; see docs/results.md
 
 
 def _findings(index, stats_dir):
@@ -120,7 +121,9 @@ def build(out: Path, stats_dir: Path, clip, repo_url: str, web_url: str) -> Path
         egg_points = [f"EmoDB includes {e['n_files']} recordings with a real laryngograph channel — ground truth.",
                       f"Pitch from our estimate vs the measured signal: {e['f0_median_rel_error'] * 100:.1f} % median error, {e['f0_gross_error_rate'] * 100:.0f} % gross errors.",
                       f"Waveform agreement (closure events): correlation {e['waveform_corr_median']:.2f}.",
-                      "Airflow and vocal-fold contact are different physical signals — timing should match, shape need not."]
+                      "Airflow and vocal-fold contact are different physical signals — timing should match, shape need not.",
+                      (f"For reference, this correlation measure scores about {EGG_CORR_BASELINE:.2f} on unrelated smooth "
+                       f"signals, so {e['waveform_corr_median']:.2f} indicates genuine but moderate alignment.")]
     else:
         egg_points = ["EmoDB includes recordings with a real laryngograph channel — ground truth for our estimate.",
                       "Validation has not been run for this build."]

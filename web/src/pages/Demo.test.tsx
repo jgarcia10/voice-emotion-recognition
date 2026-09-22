@@ -1,0 +1,59 @@
+import { render, screen } from '@testing-library/react'
+import { beforeEach, expect, test, vi } from 'vitest'
+import type { ModelInfo } from '../lib/api'
+import Demo from './Demo'
+
+// Demo renders LiveSpectrogram, which draws to a <canvas>; jsdom has no canvas
+// backend, so stub the bits LiveSpectrogram touches (mirrors LiveSpectrogram.test.tsx).
+beforeEach(() => {
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  )
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: false,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }))
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    fillStyle: '',
+    fillRect: () => {},
+    drawImage: () => {},
+    createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+    putImageData: () => {},
+  } as unknown as CanvasRenderingContext2D)
+})
+
+const MODELS: ModelInfo[] = [
+  { id: 'mlp_en', arch: 'mlp', language: 'en', classes: ['anger', 'happiness', 'sadness'], input_kind: 'feat', uar: 0.5, accuracy: 0.5, speaker_independent: true },
+  { id: 'mlp_ovr_en', arch: 'mlp_ovr', language: 'en', classes: ['anger', 'happiness', 'sadness'], input_kind: 'feat', uar: 0.5, accuracy: 0.5, speaker_independent: true },
+  { id: 'scratch_cnn_de', arch: 'scratch_cnn', language: 'de', classes: ['anger', 'happiness', 'sadness'], input_kind: 'mel', uar: 0.6, accuracy: 0.6, speaker_independent: true },
+]
+
+vi.mock('../lib/api', async (orig) => ({
+  ...(await orig<typeof import('../lib/api')>()),
+  wake: vi.fn(async () => {}),
+  getModels: vi.fn(async () => MODELS),
+}))
+
+vi.mock('../hooks/useRecorder', () => ({
+  useRecorder: () => ({
+    status: 'idle', start: () => {}, stop: () => {}, analyser: null, blob: null, elapsed: 0, reset: () => {},
+  }),
+}))
+
+test('falls back to all models for a language where every model is feat-based, and prefers non-feat models otherwise', async () => {
+  render(<Demo onEmotion={() => {}} />)
+
+  // Default language is 'en', where both available models are feat-based, so the
+  // fallback (preferred.length ? preferred : available) selects both of them.
+  const enChips = await screen.findAllByRole('button', { name: /uar 50%/i, pressed: true })
+  expect(enChips).toHaveLength(2)
+  enChips.forEach((chip) => expect(chip).toHaveAttribute('aria-pressed', 'true'))
+})

@@ -2,7 +2,7 @@ name: web
 on:
   push:
     branches: [main]
-    paths: ['web/**', '.github/workflows/web.yml']
+    paths: ['web/**', 'ser/**', 'api/**', 'tests/**', 'pyproject.toml', '.github/workflows/web.yml']
   workflow_dispatch:
 jobs:
   deploy:
@@ -15,6 +15,9 @@ jobs:
         working-directory: web
       - run: npm test && npm run typecheck
         working-directory: web
+      - run: test -n "$VITE_API_URL" || (echo "VITE_API_URL repo variable is not set" && exit 1)
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
       - run: npm run build
         working-directory: web
         env:
@@ -25,3 +28,12 @@ jobs:
           action: upload
           app_location: web/dist
           skip_app_build: true
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - run: pip install --extra-index-url https://download.pytorch.org/whl/cpu -e ".[train,dev]" -r api/requirements.txt
+      - run: sudo apt-get install -y ffmpeg
+      - run: PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pytest -q

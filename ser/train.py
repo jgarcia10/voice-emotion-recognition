@@ -47,13 +47,21 @@ def _probs(arch, logits):
     return torch.softmax(logits, 1)
 
 
-def predict(model, arch, df, classes, scaler):
+def _to_device(x, device):
+    """x is a tensor for every arch except fusion_cnn, where it is [mel, feat]."""
+    if isinstance(x, (list, tuple)):
+        return [t.to(device) for t in x]
+    return x.to(device)
+
+
+def predict(model, arch, df, classes, scaler, device="cpu"):
     loader = DataLoader(_dataset(arch, df, classes, scaler, augment=False), batch_size=64)
     model.eval()
     ys, ps = [], []
     with torch.no_grad():
         for x, y in loader:
-            ps.append(_probs(arch, model(x)).numpy())
+            x = _to_device(x, device)
+            ps.append(_probs(arch, model(x)).cpu().numpy())
             ys.append(np.asarray(y))
     return np.concatenate(ys), np.concatenate(ps)
 
@@ -84,6 +92,7 @@ def fit(arch, train_df, val_df, classes, epochs, device="cpu"):
         model.train()
         total, n = 0.0, 0
         for x, y in loader:
+            x, y = _to_device(x, device), y.to(device)
             opt.zero_grad()
             loss = loss_fn(model(x), y)
             loss.backward()
@@ -91,7 +100,7 @@ def fit(arch, train_df, val_df, classes, epochs, device="cpu"):
             total += loss.item() * len(y); n += len(y)
         sched.step()
 
-        y_true, probs = predict(model, arch, val_df, classes, scaler)
+        y_true, probs = predict(model, arch, val_df, classes, scaler, device=device)
         val_loss = float(-np.log(probs[np.arange(len(y_true)), y_true] + 1e-9).mean())
         uar = float(recall_score(y_true, probs.argmax(1), average="macro", zero_division=0))
         for k, v in zip(history, (epoch, total / max(n, 1), val_loss, uar)):
@@ -108,7 +117,7 @@ def fit(arch, train_df, val_df, classes, epochs, device="cpu"):
     return model, history, scaler
 
 
-def train_run(arch: str, language: str, epochs: int | None = None):
+def train_run(arch: str, language: str, epochs: int | None = None, device: str = "cpu"):
     epochs = epochs or DEFAULT_EPOCHS[arch]
     df = select(load_manifest(), language)
     classes = classes_for(df)
@@ -119,7 +128,7 @@ def train_run(arch: str, language: str, epochs: int | None = None):
     start = time.time()
 
     print(f"[{arch} / {language}] deployment model: {len(train_df)} train, {len(val_df)} val")
-    model, history, scaler = fit(arch, train_df, val_df, classes, epochs)
+    model, history, scaler = fit(arch, train_df, val_df, classes, epochs, device=device)
 
     if df["speaker"].nunique() <= SMALL_SPEAKER_THRESHOLD:
         protocol, ys, ps = "cv5", [], []
@@ -130,14 +139,15 @@ def train_run(arch: str, language: str, epochs: int | None = None):
             fold_val = fold_train[fold_train["speaker"].isin(val_speakers)]
             fold_fit = fold_train[~fold_train["speaker"].isin(val_speakers)]
             m, _, sc = fit(arch, fold_fit.reset_index(drop=True), fold_val.reset_index(drop=True),
-                           classes, epochs)
-            y, p = predict(m, arch, df.iloc[te].reset_index(drop=True), classes, sc)
+                           classes, epochs, device=device)
+            y, p = predict(m, arch, df.iloc[te].reset_index(drop=True), classes, sc, device=device)
             ys.append(y); ps.append(p)
         y_true, probs = np.concatenate(ys), np.concatenate(ps)
     else:
         protocol = "holdout"
-        y_true, probs = predict(model, arch, test_df, classes, scaler)
+        y_true, probs = predict(model, arch, test_df, classes, scaler, device=device)
 
+    model.cpu()  # exported weights must load on CPU-only machines
     torch.save(model.state_dict(), out / "model.pt")
     np.savez(out / "test_predictions.npz", y_true=y_true, probs=probs)
     (out / "history.json").write_text(json.dumps(history))
@@ -156,5 +166,6 @@ if __name__ == "__main__":
     ap.add_argument("--arch", required=True, choices=ARCHS)
     ap.add_argument("--language", required=True)
     ap.add_argument("--epochs", type=int)
+    ap.add_argument("--device", default="cpu")
     args = ap.parse_args()
-    print(train_run(args.arch, args.language, args.epochs))
+    print(train_run(args.arch, args.language, args.epochs, args.device))

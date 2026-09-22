@@ -15,6 +15,8 @@ EXTRA_LABELS = ["boredom", "calm"]   # kept only in single-corpus language model
 LANGUAGES = ["de", "en", "es", "pt"]
 SEED = 1337
 
+FEATURE_VERSION = "1"  # bump whenever ser.features output changes
+
 DATA_DIR = ROOT / "data"
 CACHE_DIR = DATA_DIR / "cache"
 RUNS_DIR = ROOT / "runs"

@@ -30,7 +30,10 @@ export default function Demo({ onEmotion }: { onEmotion: (color?: string) => voi
   }, [])
 
   const available = useMemo(() => models.filter((m) => m.language === language), [models, language])
-  useEffect(() => setChosen(available.filter((m) => m.input_kind !== 'feat').map((m) => m.id)), [available])
+  useEffect(() => {
+    const preferred = available.filter((m) => m.input_kind !== 'feat')
+    setChosen((preferred.length ? preferred : available).map((m) => m.id))
+  }, [available])
 
   const run = async (audio: Blob) => {
     if (!chosen.length) { setPhase('error'); return setMessage('Pick at least one model.') }
@@ -82,8 +85,11 @@ export default function Demo({ onEmotion }: { onEmotion: (color?: string) => voi
                 return (
                   <button key={m.id} type="button" aria-pressed={on}
                     onClick={() => setChosen(on ? chosen.filter((c) => c !== m.id) : [...chosen, m.id])}
+                    title={m.speaker_independent ? undefined
+                      : 'This corpus (e.g. MESD) does not identify its speakers, so the split is not guaranteed speaker-independent — the same voice may appear in both training and test.'}
                     className={`rounded-full border px-3 py-1 text-xs transition ${on ? 'border-[var(--accent)] bg-[var(--accent)]/20' : 'border-white/10 text-[var(--muted)]'}`}>
-                    {ARCH_LABEL[m.arch] ?? m.arch} · UAR {(m.uar * 100).toFixed(0)}%</button>)
+                    {ARCH_LABEL[m.arch] ?? m.arch} · UAR {(m.uar * 100).toFixed(0)}%
+                    {!m.speaker_independent && ' · ⚠ not speaker-independent'}</button>)
               })}
             </div>
             <label className="text-xs text-[var(--muted)]">or upload audio:{' '}

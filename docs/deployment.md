@@ -6,16 +6,37 @@ API_URL: https://ser-api.nicecliff-60a519e3.westeurope.azurecontainerapps.io
 WEB_URL: https://mango-tree-08fd18503.3.azurestaticapps.net
 
 Resource group: `rg-ser-demo` (westeurope), subscription `GoToCloudAI`
-(`cf28f582-49ee-4320-afd7-e191ed282d4b`). Container Apps environment: `ser-env`. App: `ser-api`
+(`<subscription id>`). Container Apps environment: `ser-env`. App: `ser-api`
 (min replicas 0 — scales to zero, bills only while a replica is running).
 
 ## Container image
 
 `api/Dockerfile` builds a CPU-only `python:3.11-slim` image: installs `ffmpeg`/`libsndfile1`,
-installs the `ser` package editable plus `api/requirements.txt`, installs CPU-only torch/torchvision
-from the PyTorch CPU wheel index, then bakes the frozen ResNet-18 (ImageNet) backbone weights and
-warms the numba/librosa caches at build time so the first request isn't slowed by lazy downloads/JIT.
-`SER_WEIGHTS_DIR=/app/api/weights` and the container serves `uvicorn api.main:app` on port 8000.
+installs CPU-only torch/torchvision from the PyTorch CPU wheel index, installs the rest of
+`api/requirements.txt`, then installs the `ser` package editable, then bakes the frozen ResNet-18
+(ImageNet) backbone weights and warms the numba/librosa caches at build time so the first request
+isn't slowed by lazy downloads/JIT. `SER_WEIGHTS_DIR=/app/api/weights` and the container serves
+`uvicorn api.main:app` on port 8000.
+
+### Pinned versions
+
+`api/requirements.txt` pins the exact numeric-stack and API versions installed in this project's
+`.venv` (`uv pip list`), so the image is reproducible instead of picking up whatever the CPU wheel
+index or PyPI serve on the day of a rebuild:
+
+| Package | Version |
+| --- | --- |
+| torch | 2.14.0+cpu |
+| torchvision | 0.29.0+cpu |
+| numpy | 2.2.6 |
+| scipy | 1.17.1 |
+| librosa | 0.11.0 |
+| soundfile | 0.14.0 |
+| scikit-learn | 1.9.1 |
+| fastapi | 0.141.1 |
+| uvicorn[standard] | 0.53.0 |
+| python-multipart | 0.0.32 |
+| httpx | 0.28.1 |
 
 Image size: 2.18 GB locally (`docker images ser-api`, uncompressed); the ACR-hosted manifest for
 `serdemo30573.azurecr.io/ser-api:abf997d` reports `imageSize: 726860548` bytes (~693 MiB,
@@ -74,6 +95,18 @@ ACR=serdemo30573 ALLOWED_ORIGINS=<web url> scripts/deploy_api.sh
 This reuses the recorded ACR name, rebuilds the image in ACR from the current `HEAD`, and updates
 the `ser-api` Container App in place. Re-run and replace the `API_URL:` line above if the app is
 ever recreated under a different name/region.
+
+### Redeploy checklist
+
+After training or evaluation changes (new/updated model weights or stats):
+
+1. Evaluate then export: `python -m ser.evaluate` (writes `web/public/stats/`), then
+   `python -m ser.export` (writes `api/weights/`, using those stats for each model's headline
+   UAR/accuracy — it fails fast with `run python -m ser.evaluate first` if the stats are missing).
+2. Redeploy the API image: `ACR=serdemo30573 ALLOWED_ORIGINS=<web url> scripts/deploy_api.sh`.
+3. Push the updated stats and `main`: commit `web/public/stats/` (and any other changed files),
+   then push the branch and fast-forward/push `main` so the `web` GitHub Actions workflow picks
+   up the new stats and redeploys the static site.
 
 ## Web deployment (Azure Static Web Apps) — DEPLOYED
 

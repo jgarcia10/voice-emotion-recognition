@@ -14,7 +14,8 @@
     ],
     "input_kind": "feat",
     "uar": 0.6217486634990635,
-    "accuracy": 0.6280373831775701
+    "accuracy": 0.6280373831775701,
+    "speaker_independent": true
   },
   {
     "id": "mlp_en",
@@ -31,7 +32,8 @@
     ],
     "input_kind": "feat",
     "uar": 0.5279763375575088,
-    "accuracy": 0.5134069400630915
+    "accuracy": 0.5134069400630915,
+    "speaker_independent": true
   },
   {
     "id": "mlp_es",
@@ -47,7 +49,8 @@
     ],
     "input_kind": "feat",
     "uar": 0.3673873752334589,
-    "accuracy": 0.3672758920800696
+    "accuracy": 0.3672758920800696,
+    "speaker_independent": false
   },
   {
     "id": "mlp_multi",
@@ -64,7 +67,8 @@
     ],
     "input_kind": "feat",
     "uar": 0.49342890693521163,
-    "accuracy": 0.4342735497605109
+    "accuracy": 0.4342735497605109,
+    "speaker_independent": false
   },
   {
     "id": "mlp_ovr_de",
@@ -81,7 +85,8 @@
     ],
     "input_kind": "feat",
     "uar": 0.6446690918607599,
-    "accuracy": 0.6523364485981309
+    "accuracy": 0.6523364485981309,
+    "speaker_independent": true
   },
   {
     "id": "mlp_ovr_en",
@@ -98,7 +103,8 @@
     ],
     "input_kind": "feat",
     "uar": 0.5337492793015403,
-    "accuracy": 0.501577287066246
+    "accuracy": 0.501577287066246,
+    "speaker_independent": true
   },
   {
     "id": "mlp_ovr_es",
@@ -114,7 +120,8 @@
     ],
     "input_kind": "feat",
     "uar": 0.4518714024371575,
-    "accuracy": 0.4516971279373368
+    "accuracy": 0.4516971279373368,
+    "speaker_independent": false
   },
   {
     "id": "mlp_ovr_multi",
@@ -131,7 +138,8 @@
     ],
     "input_kind": "feat",
     "uar": 0.48212974710799544,
-    "accuracy": 0.44438531133581693
+    "accuracy": 0.44438531133581693,
+    "speaker_independent": false
   },
   {
     "id": "mlp_ovr_pt",
@@ -145,7 +153,8 @@
     ],
     "input_kind": "feat",
     "uar": 0.5956521484990496,
-    "accuracy": 0.5994694960212201
+    "accuracy": 0.5994694960212201,
+    "speaker_independent": true
   },
   {
     "id": "mlp_pt",
@@ -159,7 +168,8 @@
     ],
     "input_kind": "feat",
     "uar": 0.5928872076119995,
-    "accuracy": 0.596816976127321
+    "accuracy": 0.596816976127321,
+    "speaker_independent": true
   },
   {
     "id": "scratch_cnn_de",
@@ -176,6 +186,7 @@
     ],
     "input_kind": "mel",
     "uar": 0.6008666931164811,
-    "accuracy": 0.6037383177570094
+    "accuracy": 0.6037383177570094,
+    "speaker_independent": true
   }
 ]

@@ -7,7 +7,7 @@ descriptors (pitch, jitter, shimmer, energy, MFCC statistics, glottal measures).
 front end records or accepts an uploaded clip, calls a FastAPI model server, and animates
 a live spectrogram, per-model results, an estimated laryngogram and F0 trace.
 
-All audio is 16 kHz mono; features are speaker-independent, with a fixed label order
+All audio is 16 kHz mono; evaluation is speaker-independent, with a fixed label order
 (`anger, disgust, fear, happiness, sadness, surprise, neutral`) and seed 1337 throughout.
 
 ## Links

@@ -15,7 +15,8 @@ class DecodeError(ValueError):
 def decode(data: bytes) -> np.ndarray:
     try:
         proc = subprocess.run(
-            ["ffmpeg", "-loglevel", "error", "-i", "pipe:0", "-ac", "1", "-ar", str(SR),
+            ["ffmpeg", "-nostdin", "-loglevel", "error", "-protocol_whitelist", "pipe,crypto,data",
+             "-i", "pipe:0", "-ac", "1", "-ar", str(SR),
              "-t", str(MAX_SECONDS), "-f", "wav", "pipe:1"],
             input=data, capture_output=True, timeout=30,
         )

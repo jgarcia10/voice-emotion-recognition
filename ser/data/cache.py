@@ -1,16 +1,23 @@
 import warnings
+from pathlib import Path
 
 import numpy as np
 from joblib import Parallel, delayed
 from tqdm import tqdm
 
-from ser.config import CACHE_DIR
+from ser.config import CACHE_DIR, FEATURE_VERSION
 from ser.features import f0_contour, feature_vector, glottal_flow, load_audio, log_mel
 
 
+def cache_root() -> Path:
+    """Cache root for the current feature version, honouring a monkeypatched CACHE_DIR."""
+    return CACHE_DIR / f"v{FEATURE_VERSION}"
+
+
 def cache_one(utt_id: str, path: str) -> bool:
-    mel_path = CACHE_DIR / "mel" / f"{utt_id}.npy"
-    feat_path = CACHE_DIR / "feat" / f"{utt_id}.npy"
+    root = cache_root()
+    mel_path = root / "mel" / f"{utt_id}.npy"
+    feat_path = root / "feat" / f"{utt_id}.npy"
     if mel_path.exists() and feat_path.exists():
         return True
     try:

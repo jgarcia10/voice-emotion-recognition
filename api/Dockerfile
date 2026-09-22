@@ -8,8 +8,17 @@ COPY pyproject.toml ./
 COPY ser ./ser
 COPY api ./api
 
-RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu torch torchvision \
-    && pip install --no-cache-dir -e . -r api/requirements.txt
+# Install the pinned CPU torch/torchvision build first (exact versions, from the CPU wheel
+# index), then the rest of api/requirements.txt (also pinned) BEFORE the editable `ser`
+# install. Because those packages are already installed at the exact pinned versions when
+# `pip install -e .` runs, pip's resolver treats pyproject's looser "numpy<2.3" etc. as
+# already satisfied and leaves them alone — it does not re-resolve or upgrade them. (The
+# alternative from the brief, `--no-deps` on `-e .`, was not used because `ser`'s own
+# dependencies include packages api/requirements.txt does not pin, e.g. pandas/joblib/tqdm.)
+RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu \
+        torch==2.14.0+cpu torchvision==0.29.0+cpu \
+    && pip install --no-cache-dir -r api/requirements.txt \
+    && pip install --no-cache-dir -e .
 
 # bake the frozen ResNet-18 backbone and warm numba/librosa caches into the image
 ENV TORCH_HOME=/app/.torch NUMBA_CACHE_DIR=/app/.numba

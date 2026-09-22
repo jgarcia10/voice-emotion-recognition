@@ -10,12 +10,14 @@ const shade = (v: number) => ({ background: `rgba(124,140,255,${0.06 + v * 0.85}
 export default function Compare() {
   const [index, setIndex] = useState<StatsIndex>()
   const [language, setLanguage] = useState('en')
-  const [arch, setArch] = useState('scratch_cnn')
+  const [arch, setArch] = useState('')
   useEffect(() => { fetchIndex().then(setIndex) }, [])
 
-  const { archs, langs } = useMemo(() => ({
+  const { archs, langs, crossArchs } = useMemo(() => ({
     archs: [...new Set(index?.runs.map((r) => r.arch))], langs: Object.keys(LANG_LABEL).filter((l) => index?.runs.some((r) => r.language === l)),
+    crossArchs: Object.keys(index?.cross_lingual ?? {}).filter((a) => (index?.cross_lingual[a].languages.length ?? 0) > 0),
   }), [index])
+  useEffect(() => { if (crossArchs.length) setArch((a) => (a && crossArchs.includes(a) ? a : crossArchs[0])) }, [crossArchs])
   if (!index) return <Glass><p>Loading comparison…</p></Glass>
 
   const cell = (a: string, l: string) => index.runs.find((r) => r.arch === a && r.language === l)
@@ -76,7 +78,7 @@ export default function Compare() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="m-0 text-sm font-semibold">Cross-lingual transfer — train on the row, test on the column</h2>
           <select aria-label="Architecture" value={arch} onChange={(e) => setArch(e.target.value)} className="rounded-lg border border-white/15 bg-black/30 px-3 py-1.5 text-sm">
-            {Object.keys(index.cross_lingual).map((a) => <option key={a} value={a}>{ARCH_LABEL[a] ?? a}</option>)}</select>
+            {crossArchs.map((a) => <option key={a} value={a}>{ARCH_LABEL[a] ?? a}</option>)}</select>
         </div>
         <div className="mt-3 overflow-x-auto">
           <table aria-label="Cross-lingual transfer UAR" className="w-full border-separate border-spacing-1 text-sm">

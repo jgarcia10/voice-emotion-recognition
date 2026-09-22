@@ -2,7 +2,7 @@ import numpy as np
 import torch
 from torch.utils.data import Dataset
 
-from ser.config import CACHE_DIR
+from ser.data.cache import cache_root
 
 
 def spec_augment(mel: torch.Tensor, rng: np.random.Generator) -> torch.Tensor:
@@ -28,14 +28,14 @@ class MelDataset(Dataset):
         return len(self.ids)
 
     def __getitem__(self, i):
-        mel = np.load(CACHE_DIR / "mel" / f"{self.ids[i]}.npy").astype(np.float32)
+        mel = np.load(cache_root() / "mel" / f"{self.ids[i]}.npy").astype(np.float32)
         x = torch.from_numpy(mel).unsqueeze(0)
         return (spec_augment(x, self.rng) if self.augment else x), self.y[i]
 
 
 class FeatDataset(Dataset):
     def __init__(self, df, classes, mean, std):
-        feats = np.stack([np.load(CACHE_DIR / "feat" / f"{u}.npy") for u in df["utt_id"]])
+        feats = np.stack([np.load(cache_root() / "feat" / f"{u}.npy") for u in df["utt_id"]])
         self.x = torch.from_numpy(((feats - mean) / std).astype(np.float32))
         self.y = [classes.index(l) for l in df["label"]]
 
@@ -60,5 +60,5 @@ class FusionDataset(Dataset):
 
 
 def feature_scaler(df):
-    feats = np.stack([np.load(CACHE_DIR / "feat" / f"{u}.npy") for u in df["utt_id"]])
+    feats = np.stack([np.load(cache_root() / "feat" / f"{u}.npy") for u in df["utt_id"]])
     return feats.mean(0), feats.std(0) + 1e-6

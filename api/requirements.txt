@@ -1,4 +1,11 @@
-fastapi
-uvicorn[standard]
-python-multipart
-httpx
+fastapi==0.141.1
+uvicorn[standard]==0.53.0
+python-multipart==0.0.32
+httpx==0.28.1
+torch==2.14.0+cpu
+torchvision==0.29.0+cpu
+numpy==2.2.6
+scipy==1.17.1
+librosa==0.11.0
+soundfile==0.14.0
+scikit-learn==1.9.1

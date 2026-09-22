@@ -9,7 +9,10 @@ from ser.models import build_model
 
 
 def _headline(run_id: str) -> dict:
-    stats = json.loads((STATS_DIR / f"{run_id}.json").read_text())
+    try:
+        stats = json.loads((STATS_DIR / f"{run_id}.json").read_text())
+    except FileNotFoundError:
+        raise SystemExit("run `python -m ser.evaluate` first")
     return {"uar": stats["metrics"]["uar"], "accuracy": stats["metrics"]["accuracy"]}
 
 
@@ -25,6 +28,7 @@ def export_all() -> list[dict]:
         torch.save(state, dest / "model.pt")
         shutil.copy(run / "card.json", dest / "card.json")
         index.append({k: card[k] for k in ("id", "arch", "language", "classes", "input_kind")}
+                     | {"speaker_independent": card.get("speaker_independent", True)}
                      | _headline(card["id"]))
     (WEIGHTS_DIR / "index.json").write_text(json.dumps(index, indent=2))
     return index

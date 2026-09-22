@@ -25,3 +25,5 @@ glottal-closure-event correlation between the estimated flow and the measured
 EGG is only moderate (~0.53), which is expected because the EGG measures
 vocal-fold *contact* while IAIF estimates glottal *airflow* — related but
 physically distinct signals — and this number was not tuned to look better.
+For reference, this correlation measure scores about 0.36 on unrelated smooth
+signals, so 0.53 indicates genuine but moderate alignment.

@@ -2,7 +2,7 @@ export { ARCH_LABEL, LANG_LABEL } from './labels'
 
 export const API_URL: string = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
 
-export type ModelInfo = { id: string; arch: string; language: string; classes: string[]; input_kind: string; uar: number; accuracy: number }
+export type ModelInfo = { id: string; arch: string; language: string; classes: string[]; input_kind: string; uar: number; accuracy: number; speaker_independent: boolean }
 export type Prediction = { model_id: string; arch: string; language: string; classes: string[]; probs: number[]; top: string; latency_ms: number }
 export type Analysis = {
   duration_s: number
