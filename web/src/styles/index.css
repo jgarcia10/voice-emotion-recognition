@@ -8,15 +8,20 @@
   --text: #eef2ff;
   --muted: #9aa4bf;
   --accent: #7c8cff;
+  --font-display: 'Space Grotesk', system-ui, sans-serif;
+  --font-body: 'Inter Tight', system-ui, sans-serif;
   color-scheme: dark;
 }
 
 html, body, #root { min-height: 100%; }
 body {
   margin: 0; background: var(--bg); color: var(--text);
-  font-family: 'Inter', system-ui, sans-serif; -webkit-font-smoothing: antialiased;
+  font-family: var(--font-body); font-feature-settings: "tnum" 1, "cv11" 1;
+  -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
 }
+
+h1, h2, h3, .display { font-family: var(--font-display); letter-spacing: -0.01em; }
 
 .glass {
   background: linear-gradient(135deg, var(--glass-strong), var(--glass));
@@ -36,4 +41,36 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .blob { animation: none !important; }
   * { transition-duration: 0.01ms !important; }
+}
+
+.segmented {
+  position: relative; display: inline-flex; padding: 4px; border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.06); border: 1px solid var(--glass-border);
+}
+.segmented-thumb {
+  position: absolute; top: 4px; bottom: 4px; border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.16); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.18) inset;
+}
+
+.card-toggle {
+  border-radius: 18px; padding: 14px 16px; border: 1px solid var(--glass-border);
+  background: rgba(255, 255, 255, 0.05); transition: border-color 0.2s, background 0.2s;
+}
+.card-toggle[aria-pressed='true'] { border-color: var(--accent); background: rgba(124, 140, 255, 0.14); }
+
+.switch {
+  position: relative; display: inline-flex; align-items: center;
+  width: 40px; height: 22px; padding: 0; border: none; border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.14); cursor: pointer;
+}
+.switch[aria-checked='true'] { background: var(--accent); }
+.switch::before {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px;
+  border-radius: 9999px; background: #fff; transform: translateX(0);
+  transition: transform 0.2s ease;
+}
+.switch[aria-checked='true']::before { transform: translateX(18px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .switch::before { transition: none; }
 }

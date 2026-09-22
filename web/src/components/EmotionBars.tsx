@@ -12,7 +12,7 @@ export function EmotionBars({ prediction: p }: { prediction: Prediction }) {
         <h3 className="m-0 text-sm font-semibold">{ARCH_LABEL[p.arch] ?? p.arch}</h3>
         <span className="text-xs text-[var(--muted)]">{LANG_LABEL[p.language]} · {p.latency_ms} ms</span>
       </div>
-      <motion.p className="my-3 text-3xl font-bold" style={{ color: emotionColor(p.top) }}
+      <motion.p className="display my-3 text-3xl font-bold" style={{ color: emotionColor(p.top) }}
         initial={reduceMotion ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
         transition={reduceMotion ? { duration: 0 } : undefined}>{emotionLabel(p.top)}</motion.p>
       <ul className="m-0 grid list-none gap-2 p-0">
