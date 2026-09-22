@@ -13,11 +13,14 @@ class DecodeError(ValueError):
 
 
 def decode(data: bytes) -> np.ndarray:
-    proc = subprocess.run(
-        ["ffmpeg", "-loglevel", "error", "-i", "pipe:0", "-ac", "1", "-ar", str(SR),
-         "-t", str(MAX_SECONDS), "-f", "wav", "pipe:1"],
-        input=data, capture_output=True, timeout=30,
-    )
+    try:
+        proc = subprocess.run(
+            ["ffmpeg", "-loglevel", "error", "-i", "pipe:0", "-ac", "1", "-ar", str(SR),
+             "-t", str(MAX_SECONDS), "-f", "wav", "pipe:1"],
+            input=data, capture_output=True, timeout=30,
+        )
+    except subprocess.TimeoutExpired:
+        raise DecodeError("could not decode audio")
     if proc.returncode != 0 or len(proc.stdout) < 100:
         raise DecodeError("could not decode audio")
     try:

@@ -40,3 +40,12 @@ def test_rejects_garbage():
 def test_rejects_short():
     with pytest.raises(DecodeError, match="too short"):
         decode(_wav(0.2))
+
+
+def test_rejects_ffmpeg_timeout(monkeypatch):
+    def _raise(*args, **kwargs):
+        raise subprocess.TimeoutExpired("ffmpeg", 30)
+
+    monkeypatch.setattr(subprocess, "run", _raise)
+    with pytest.raises(DecodeError, match="could not decode"):
+        decode(_wav(1.0))
