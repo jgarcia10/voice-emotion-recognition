@@ -61,8 +61,11 @@ def cross_lingual(arch: str) -> dict:
     from ser.data.manifest import load_manifest
     from ser.train import predict
 
-    manifest = load_manifest()
     langs = [l for l in LANGUAGES if (RUNS_DIR / f"{arch}_{l}" / "card.json").exists()]
+    if not langs:
+        return dict(languages=[], uar=[])
+
+    manifest = load_manifest()
     matrix = []
     for src in langs:
         model, card = load_run(RUNS_DIR / f"{arch}_{src}")

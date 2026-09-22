@@ -34,7 +34,13 @@ def test_run_stats_metrics(tmp_path):
 
 
 def test_cross_lingual_skips_run_dir_without_card_json(tmp_path, monkeypatch):
+    import ser.data.manifest
+
+    def _must_not_read():
+        raise AssertionError("manifest must not be read")
+
     monkeypatch.setattr(evaluate, "RUNS_DIR", tmp_path)
+    monkeypatch.setattr(ser.data.manifest, "load_manifest", _must_not_read)
     (tmp_path / "mlp_de").mkdir()       # in-progress run: dir exists, card.json not written yet
     result = evaluate.cross_lingual("mlp")
     assert result == {"languages": [], "uar": []}
