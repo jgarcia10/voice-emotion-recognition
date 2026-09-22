@@ -5,6 +5,8 @@ patches directly (no source images pasted in), 200 dpi, white background, deck p
 Reuses `deck.figures` for the palette constants, rcParams (Verdana/DejaVu fallback,
 scoped font-manager logger) and label dictionaries.
 """
+import inspect
+import json
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -13,10 +15,12 @@ from matplotlib.patches import Arc, Circle, FancyBboxPatch, Rectangle, Wedge
 
 from deck.figures import ARCH_LABEL, BLUE, GREY, LANG_LABEL, LIGHT, ORANGE, RED  # noqa: F401  (rcParams side effect)
 
+ROOT = Path(__file__).resolve().parent.parent
+
 CELL_GREY = "#EEEEEE"
 DUMOULIN_NOTE = "Redrawn after Dumoulin & Visin 2016 (arXiv:1603.07285)"
-EMODB_WAV = Path("data/raw/emodb/wav")
-MANIFEST = Path("data/manifest.csv")
+EMODB_WAV = ROOT / "data" / "raw" / "emodb" / "wav"
+MANIFEST = ROOT / "data" / "manifest.csv"
 
 EMOTION_COLORS = {
     "anger": "#f43f5e", "disgust": "#84cc16", "fear": "#a855f7", "happiness": "#fbbf24",
@@ -135,10 +139,25 @@ def fig_padding_stride(out_dir) -> Path:
 # 3. depth
 # ---------------------------------------------------------------------------
 
+def _de_scratch_cnn_n_classes(default=7):
+    """Read the German scratch_cnn run's class count from the generated stats index, so the
+    figure's final block stays in sync with the deployed model. Falls back to 7 (the full
+    EmoDB label set) if the stats haven't been generated yet."""
+    index_path = ROOT / "web" / "public" / "stats" / "index.json"
+    if not index_path.exists():
+        return default
+    data = json.loads(index_path.read_text())
+    for run in data.get("runs", []):
+        if run.get("language") == "de" and run.get("arch") == "scratch_cnn":
+            return run["n_classes"]
+    return default
+
+
 def fig_depth(out_dir) -> Path:
     from ser.models.scratch_cnn import ScratchCNN
 
-    width = ScratchCNN.__init__.__defaults__[0]  # default `width` kwarg, read from the real class
+    width = inspect.signature(ScratchCNN).parameters["width"].default
+    n_classes = _de_scratch_cnn_n_classes()
     channels = [width, width * 2, width * 4, width * 8]
     spatial = [(64, 301), (32, 150), (16, 75), (8, 37), (4, 18)]
 
@@ -174,7 +193,7 @@ def fig_depth(out_dir) -> Path:
     x = _arrow(x)
     x = block(x, 1.3, 1.2, "FC", ORANGE)
     x = _arrow(x)
-    x = block(x, 1.6, 1.2, "7 classes", RED)
+    x = block(x, 1.6, 1.2, f"{n_classes} classes", RED)
 
     mid = (centers[0] + centers[-1]) / 2
     ax.text(mid, 4.3, "conv-BN-ReLU ×2 + max-pool", ha="center", fontsize=11, color="#222222",
@@ -327,7 +346,7 @@ def fig_emotion_pair(out_dir) -> Path:
     anger_path, sad_path = find_emotion_pair()
 
     fig, axes = plt.subplots(2, 1, figsize=(9.5, 6.4), sharex=True)
-    rows = [("Anger", anger_path, RED), ("Sadness", sad_path, BLUE)]
+    rows = [("Anger", anger_path, EMOTION_COLORS["anger"]), ("Sadness", sad_path, EMOTION_COLORS["sadness"])]
     for ax, (label, path, color) in zip(axes, rows):
         y = load_audio(path)
         t = np.arange(len(y)) / 16000

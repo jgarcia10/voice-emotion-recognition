@@ -1,20 +1,9 @@
 import { motion, useReducedMotion } from 'framer-motion'
 import { useId, useRef } from 'react'
 import type { KeyboardEvent } from 'react'
+import { tint } from '../lib/colors'
 
 export type SegmentedOption = { value: string; label: string; color?: string }
-
-/** Tints a 6-digit hex color (e.g. "#7c8cff") to an rgba() string at the given alpha.
- *  Anything else (short hex, named colors, already-rgba, ...) is rejected and returns
- *  undefined so the caller falls back to the default thumb background. */
-function tint(color: string, alpha: number): string | undefined {
-  if (!/^#[0-9a-fA-F]{6}$/.test(color)) return undefined
-  const hex = color.slice(1)
-  const r = parseInt(hex.slice(0, 2), 16)
-  const g = parseInt(hex.slice(2, 4), 16)
-  const b = parseInt(hex.slice(4, 6), 16)
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`
-}
 
 export function Segmented({ options, value, onChange, ariaLabel }: {
   options: SegmentedOption[]

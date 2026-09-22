@@ -46,6 +46,7 @@ h1, h2, h3, .display { font-family: var(--font-display); letter-spacing: -0.01em
 .segmented {
   position: relative; display: inline-flex; padding: 4px; border-radius: 9999px;
   background: rgba(255, 255, 255, 0.06); border: 1px solid var(--glass-border);
+  max-width: 100%; overflow-x: auto; scrollbar-width: thin;
 }
 .segmented-thumb {
   position: absolute; top: 4px; bottom: 4px; border-radius: 9999px;

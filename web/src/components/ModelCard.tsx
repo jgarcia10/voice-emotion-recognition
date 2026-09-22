@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from 'framer-motion'
-import { useEffect, useRef, type KeyboardEvent } from 'react'
+import type { KeyboardEvent } from 'react'
 import { ARCH_LABEL, type ModelInfo } from '../lib/api'
 import { Switch } from './Switch'
 
@@ -70,18 +70,10 @@ export function ModelCard({ model, selected, onToggle }: {
   const family = familyOf(model.arch)
   const archLabel = ARCH_LABEL[model.arch] ?? model.arch
   const uarPct = Math.round(model.uar * 100)
-  const switchWrapRef = useRef<HTMLDivElement>(null)
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); onToggle() }
   }
-
-  // The card itself is the keyboard-operable control; the corner Switch only mirrors its
-  // state, so it must not be a separate tab stop. Switch.tsx doesn't accept a tabIndex prop
-  // (out of scope for this fix), so set it on the rendered button directly.
-  useEffect(() => {
-    switchWrapRef.current?.querySelector('button')?.setAttribute('tabindex', '-1')
-  })
 
   return (
     <motion.div
@@ -94,9 +86,9 @@ export function ModelCard({ model, selected, onToggle }: {
       transition={reduceMotion ? { duration: 0 } : undefined}
       className="card-toggle relative grid cursor-pointer gap-3 text-left"
     >
-      <div ref={switchWrapRef} className="absolute right-3 top-3"
-        onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-        <Switch checked={selected} onChange={onToggle} ariaLabel={`Use ${archLabel} for prediction`} />
+      <div className="pointer-events-none absolute right-3 top-3">
+        <Switch decorative aria-hidden tabIndex={-1} checked={selected} onChange={onToggle}
+          ariaLabel={`Use ${archLabel} for prediction`} />
       </div>
 
       <div className="flex items-center gap-2 pr-10 text-[var(--text)]">

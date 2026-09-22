@@ -22,11 +22,12 @@ dist/
 deck/build/
 
 # deck source material: large/derived originals not needed to rebuild the figures
-# (markdown summaries, LICENCE, README and frame PNGs stay tracked -- see deck/sources/README.md)
+# (markdown summaries, LICENCE and README stay tracked -- see deck/sources/README.md)
 deck/sources/gifs/
 deck/sources/*.tar.gz
 deck/sources/*.pdf
 deck/sources/*.html
+deck/sources/frames/
 
 .env
 .env.*

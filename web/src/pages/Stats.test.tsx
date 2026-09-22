@@ -55,6 +55,28 @@ test('loads the run named by ?arch=&language= in the URL on first load', async (
   expect(screen.getByRole('radio', { name: 'English' })).toHaveAttribute('aria-checked', 'true')
 })
 
+test('while a newly selected architecture is loading, the previous run is not shown', async () => {
+  const { fetchRun } = await import('../lib/stats')
+  let first = true
+  let resolveMlp: (r: typeof MLP_RUN) => void = () => {}
+  vi.mocked(fetchRun).mockImplementation((id: string) => {
+    if (first) { first = false; return Promise.resolve(id === 'mlp_en' ? MLP_RUN : RUN) }
+    return new Promise((resolve) => { resolveMlp = resolve })
+  })
+
+  render(<MemoryRouter><Stats /></MemoryRouter>)
+  await screen.findByText('68.0%')                                            // initial scratch_cnn_es UAR
+
+  fireEvent.click(screen.getByRole('tab', { name: /Fully connected/i }))      // switch to mlp_en (stays pending)
+
+  expect(await screen.findByRole('status')).toHaveTextContent(/loading/i)
+  expect(screen.queryByText('68.0%')).not.toBeInTheDocument()                 // old run is not shown while loading
+  expect(screen.getByRole('tab', { name: /Fully connected/i })).toHaveAttribute('aria-selected', 'true')
+
+  resolveMlp(MLP_RUN)
+  expect(await screen.findByText('52.0%')).toBeInTheDocument()                // new run's UAR
+})
+
 test('a stale run response does not clobber a later selection (stale-response guard)', async () => {
   const { fetchRun } = await import('../lib/stats')
   let first = true

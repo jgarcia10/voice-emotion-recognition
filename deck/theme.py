@@ -119,6 +119,13 @@ def bullets(slide, items, color, x=0.55, y=1.65, w=6.3, h=4.6, size=14):
     return box
 
 
+def attribution(slide, text):
+    """Small muted source-attribution line, placed low enough to clear the footer rule."""
+    bottom = 6.75 + 0.3
+    assert bottom <= FOOTER_SAFE_Y, f"attribution would extend to y={bottom:.2f} > {FOOTER_SAFE_Y}"
+    return _text(slide, text, 0.55, 6.75, 8, 0.3, 8, MUTED)
+
+
 def picture(slide, path, x, y, w, caption=None):
     path = Path(path)
     with Image.open(path) as img:

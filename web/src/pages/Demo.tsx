@@ -10,12 +10,12 @@ import { Segmented } from '../components/Segmented'
 import { SignalPlot } from '../components/SignalPlot'
 import { useRecorder } from '../hooks/useRecorder'
 import { LANG_LABEL, getModels, predict, wake, type Analysis, type ModelInfo } from '../lib/api'
+import { LANG_COLOR } from '../lib/colors'
 import { emotionColor } from '../lib/emotions'
 
 const MAX_SECONDS = 8
 type Phase = 'ready' | 'waking' | 'analysing' | 'done' | 'error'
 
-const LANG_COLOR: Record<string, string> = { de: '#7c8cff', en: '#22d3ee', es: '#fbbf24', pt: '#84cc16', multi: '#a855f7' }
 const LANGUAGE_OPTIONS = Object.keys(LANG_LABEL).map((l) => ({ value: l, label: LANG_LABEL[l], color: LANG_COLOR[l] }))
 
 export default function Demo({ onEmotion }: { onEmotion: (color?: string) => void }) {
@@ -126,7 +126,11 @@ export default function Demo({ onEmotion }: { onEmotion: (color?: string) => voi
 
             <label className="glass inline-flex w-fit cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-xs text-[var(--muted)] transition hover:text-[var(--text)] focus-within:ring-2 focus-within:ring-[var(--accent)]">
               Upload a clip
-              <input type="file" accept="audio/*" className="sr-only" onChange={(e) => e.target.files?.[0] && run(e.target.files[0])} />
+              <input type="file" accept="audio/*" className="sr-only" onChange={(e) => {
+                const file = e.target.files?.[0]
+                e.target.value = ''                       // allow re-selecting the same file
+                if (file) run(file)
+              }} />
             </label>
           </div>
         </div>

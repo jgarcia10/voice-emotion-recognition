@@ -67,3 +67,13 @@ test('the heatmap shows the union of emotions across runs and a dash for a missi
   const mlpRow = within(heatmap).getByText('Fully connected').closest('tr') as HTMLElement
   expect(within(mlpRow).getByText('–')).toBeInTheDocument()
 })
+
+test('when models in the same language were trained on different class sets, each leaderboard row shows its own class count and chance instead of a shared chance line', async () => {
+  vi.mocked(fetchIndex).mockResolvedValueOnce(INDEX_TWO_ES)
+  renderCompare()
+  const leaderboard = await screen.findByRole('list', { name: /leaderboard/i })
+  expect(within(leaderboard).getByText('3 classes · chance 33.3%')).toBeInTheDocument()
+  expect(within(leaderboard).getByText('2 classes · chance 50.0%')).toBeInTheDocument()
+  expect(screen.queryByText(/emotion classes · chance level/i)).not.toBeInTheDocument()
+  expect(screen.getByText(/trained on different class sets/i)).toBeInTheDocument()
+})

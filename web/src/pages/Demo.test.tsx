@@ -87,3 +87,14 @@ test('the "Upload a clip" file input is visually hidden but keyboard-reachable (
   expect(input).not.toHaveClass('hidden')
   expect(input).toHaveClass('sr-only')
 })
+
+test('the file input value is reset after a file is chosen, so the same file can be re-selected', async () => {
+  render(<Demo onEmotion={() => {}} />)
+  await screen.findAllByRole('button', { name: /50%/, pressed: true })
+  const input = screen.getByLabelText(/upload a clip/i) as HTMLInputElement
+  const file = new File(['clip bytes'], 'clip.wav', { type: 'audio/wav' })
+
+  fireEvent.change(input, { target: { files: [file] } })
+
+  expect(input.value).toBe('')
+})

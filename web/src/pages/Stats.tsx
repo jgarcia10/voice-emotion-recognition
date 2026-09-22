@@ -7,9 +7,10 @@ import { Counter } from '../components/Counter'
 import { Glass } from '../components/Glass'
 import { Metric } from '../components/Metric'
 import { Segmented } from '../components/Segmented'
+import { ARCH_COLOR, LANG_COLOR } from '../lib/colors'
 import { ARCH_LABEL, LANG_LABEL } from '../lib/labels'
 import { emotionColor, emotionLabel } from '../lib/emotions'
-import { chance, fetchIndex, fetchRun, pct, type RunStats, type StatsIndex } from '../lib/stats'
+import { chance, fetchIndex, fetchRun, formatParams, pct, type RunStats, type StatsIndex } from '../lib/stats'
 
 const tooltip = { contentStyle: { background: '#0b1020', border: '1px solid rgba(255,255,255,.15)', borderRadius: 12 } }
 
@@ -28,6 +29,7 @@ export default function Stats() {
   const [arch, setArch] = useState<string>()
   const [language, setLanguage] = useState<string>()
   const [run, setRun] = useState<RunStats>()
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
   // The comparison page links here with ?arch=&language=; snapshot them once on mount so they
@@ -51,7 +53,10 @@ export default function Stats() {
       const languages = languagesByArch.get(r.arch)!
       if (!languages.includes(r.language)) languages.push(r.language)
     }
-    return order.map((a) => ({ value: a, label: ARCH_LABEL[a] ?? a, count: languagesByArch.get(a)!.length, languages: languagesByArch.get(a)! }))
+    return order.map((a) => ({
+      value: a, label: ARCH_LABEL[a] ?? a, count: languagesByArch.get(a)!.length,
+      languages: languagesByArch.get(a)!, color: ARCH_COLOR[a],
+    }))
   }, [index])
 
   // Pick the initial architecture once the index loads: the URL's ?arch= wins, then the last
@@ -67,7 +72,7 @@ export default function Stats() {
 
   const languageOptions = useMemo(() => {
     const current = archOptions.find((o) => o.value === arch)
-    return current ? current.languages.map((l) => ({ value: l, label: LANG_LABEL[l] ?? l })) : []
+    return current ? current.languages.map((l) => ({ value: l, label: LANG_LABEL[l] ?? l, color: LANG_COLOR[l] })) : []
   }, [archOptions, arch])
 
   // Keep the language valid for the selected architecture. On the very first pick, the URL's
@@ -87,11 +92,16 @@ export default function Stats() {
   useEffect(() => {
     if (!id) return
     let ignore = false
-    fetchRun(id).then((r) => { if (!ignore) setRun(r) }).catch((e) => { if (!ignore) setError(e.message) })
+    setLoading(true)
+    fetchRun(id)
+      .then((r) => { if (!ignore) { setRun(r); setLoading(false) } })
+      .catch((e) => { if (!ignore) { setError(e.message); setLoading(false) } })
     return () => { ignore = true }
   }, [id])
 
-  const handleArchChange = (value: string) => { setArch(value); setLanguage(undefined); writeStored(ARCH_KEY, value) }
+  // Switching architecture clears `language` for a moment while it's re-derived for the new
+  // arch; mark loading immediately so the previous run is never shown under the new selection.
+  const handleArchChange = (value: string) => { setArch(value); setLanguage(undefined); setLoading(true); writeStored(ARCH_KEY, value) }
   const handleLanguageChange = (value: string) => { setLanguage(value); writeStored(LANG_KEY, value) }
 
   if (error) return <Glass><p role="alert">{error}</p></Glass>
@@ -113,56 +123,66 @@ export default function Stats() {
           <Segmented options={languageOptions} value={language ?? ''} onChange={handleLanguageChange} ariaLabel="Language" />
         </div>
 
-        <div className="mt-6 flex flex-wrap items-end gap-6">
+        {loading ? (
+          <p role="status" className="mt-6 text-sm text-[var(--muted)] opacity-50">Loading…</p>
+        ) : (
           <div>
-            <Counter value={run.metrics.uar} format={pct} className="display block text-[56px] font-bold leading-none tabular-nums" />
-            <div className="mt-1 text-xs text-[var(--muted)]">{`chance ${chancePct}`}</div>
-          </div>
-          <div className="grid grid-cols-3 gap-3">
-            <Metric label="Accuracy" value={pct(run.metrics.accuracy)} />
-            <Metric label="Macro F1" value={pct(run.metrics.macro_f1)} />
-            <Metric label="Chance level" value={chancePct} />
-          </div>
-        </div>
+            <div className="mt-6 flex flex-wrap items-end gap-6">
+              <div>
+                <Counter value={run.metrics.uar} format={pct} className="display block text-[56px] font-bold leading-none tabular-nums" />
+                <div className="mt-1 text-xs text-[var(--muted)]">{`chance ${chancePct}`}</div>
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                <Metric label="Accuracy" value={pct(run.metrics.accuracy)} />
+                <Metric label="Macro F1" value={pct(run.metrics.macro_f1)} />
+                <Metric label="Chance level" value={chancePct} />
+              </div>
+            </div>
 
-        <p className="mb-0 mt-4 text-xs text-[var(--muted)]">
-          {run.classes.length} classes · {protocolSentence} · {run.n_train} training clips · {run.n_test} test predictions.
-        </p>
-        {!run.speaker_independent && <p className="mb-0 mt-2 rounded-xl border border-amber-300/30 bg-amber-300/10 p-3 text-xs text-amber-100">
-          This corpus does not identify its speakers, so speaker independence is not guaranteed and these scores may be optimistic.</p>}
+            <p className="mb-0 mt-4 text-xs text-[var(--muted)]">
+              {run.classes.length} classes · {protocolSentence} · {run.n_train} training clips · {run.n_test} test predictions.
+            </p>
+            {!run.speaker_independent && <p className="mb-0 mt-2 rounded-xl border border-amber-300/30 bg-amber-300/10 p-3 text-xs text-amber-100">
+              This corpus does not identify its speakers, so speaker independence is not guaranteed and these scores may be optimistic.</p>}
+          </div>
+        )}
       </Glass>
 
-      <div className="grid max-w-md grid-cols-2 gap-3">
-        <Metric label="Parameters" value={run.params >= 1e6 ? `${(run.params / 1e6).toFixed(2)} M` : `${(run.params / 1e3).toFixed(0)} k`} hint={`${run.size_mb} MB`} />
-        <Metric label="CPU latency" value={`${run.latency_ms} ms`} hint="one clip, model only" />
-      </div>
+      {!loading && (
+        <>
+          <div className="grid max-w-md grid-cols-2 gap-3">
+            <Metric label="Parameters" value={formatParams(run.params)} hint={`${run.size_mb} MB`} />
+            <Metric label="CPU latency" value={`${run.latency_ms} ms`} hint="one clip, model only" />
+          </div>
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Glass><h2 className="m-0 mb-3 text-sm font-semibold">Confusion matrix</h2>
-          <ConfusionMatrix classes={run.classes} matrix={run.confusion} /></Glass>
-        <Glass><h2 className="m-0 mb-3 text-sm font-semibold">Recall per emotion</h2>
-          <ResponsiveContainer width="100%" height={260}>
-            <BarChart data={run.per_class.map((c) => ({ ...c, name: emotionLabel(c.label) }))} layout="vertical" margin={{ left: 12 }}>
-              <CartesianGrid stroke="rgba(255,255,255,.08)" horizontal={false} />
-              <XAxis type="number" domain={[0, 1]} tickFormatter={(v) => `${v * 100}%`} stroke="#9aa4bf" fontSize={11} />
-              <YAxis type="category" dataKey="name" stroke="#9aa4bf" fontSize={11} width={80} />
-              <Tooltip {...tooltip} formatter={(v) => (typeof v === 'number' ? pct(v) : v)} />
-              <Bar dataKey="recall" radius={[0, 6, 6, 0]}>{run.per_class.map((c) => <Cell key={c.label} fill={emotionColor(c.label)} />)}</Bar>
-            </BarChart>
-          </ResponsiveContainer></Glass>
-      </div>
+          <div className="grid gap-5 lg:grid-cols-2">
+            <Glass><h2 className="m-0 mb-3 text-sm font-semibold">Confusion matrix</h2>
+              <ConfusionMatrix classes={run.classes} matrix={run.confusion} /></Glass>
+            <Glass><h2 className="m-0 mb-3 text-sm font-semibold">Recall per emotion</h2>
+              <ResponsiveContainer width="100%" height={260}>
+                <BarChart data={run.per_class.map((c) => ({ ...c, name: emotionLabel(c.label) }))} layout="vertical" margin={{ left: 12 }}>
+                  <CartesianGrid stroke="rgba(255,255,255,.08)" horizontal={false} />
+                  <XAxis type="number" domain={[0, 1]} tickFormatter={(v) => `${v * 100}%`} stroke="#9aa4bf" fontSize={11} />
+                  <YAxis type="category" dataKey="name" stroke="#9aa4bf" fontSize={11} width={80} />
+                  <Tooltip {...tooltip} formatter={(v) => (typeof v === 'number' ? pct(v) : v)} />
+                  <Bar dataKey="recall" radius={[0, 6, 6, 0]}>{run.per_class.map((c) => <Cell key={c.label} fill={emotionColor(c.label)} />)}</Bar>
+                </BarChart>
+              </ResponsiveContainer></Glass>
+          </div>
 
-      <Glass><h2 className="m-0 mb-3 text-sm font-semibold">Training curves (deployed model)</h2>
-        <ResponsiveContainer width="100%" height={240}>
-          <LineChart data={history}>
-            <CartesianGrid stroke="rgba(255,255,255,.08)" />
-            <XAxis dataKey="epoch" stroke="#9aa4bf" fontSize={11} /><YAxis stroke="#9aa4bf" fontSize={11} />
-            <Tooltip {...tooltip} /><Legend />
-            <Line dataKey="train" name="train loss" stroke="#7c8cff" dot={false} />
-            <Line dataKey="val" name="validation loss" stroke="#f43f5e" dot={false} />
-            <Line dataKey="uar" name="validation UAR" stroke="#22d3ee" dot={false} />
-          </LineChart>
-        </ResponsiveContainer></Glass>
+          <Glass><h2 className="m-0 mb-3 text-sm font-semibold">Training curves (deployed model)</h2>
+            <ResponsiveContainer width="100%" height={240}>
+              <LineChart data={history}>
+                <CartesianGrid stroke="rgba(255,255,255,.08)" />
+                <XAxis dataKey="epoch" stroke="#9aa4bf" fontSize={11} /><YAxis stroke="#9aa4bf" fontSize={11} />
+                <Tooltip {...tooltip} /><Legend />
+                <Line dataKey="train" name="train loss" stroke="#7c8cff" dot={false} />
+                <Line dataKey="val" name="validation loss" stroke="#f43f5e" dot={false} />
+                <Line dataKey="uar" name="validation UAR" stroke="#22d3ee" dot={false} />
+              </LineChart>
+            </ResponsiveContainer></Glass>
+        </>
+      )}
     </div>
   )
 }

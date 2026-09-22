@@ -34,7 +34,7 @@ test('does not show the pill when the model is speaker-independent', () => {
 test('reflects the selected state via aria-pressed on the card and the corner switch', () => {
   render(<ModelCard model={MODEL} selected onToggle={() => {}} />)
   expect(screen.getByRole('button', { pressed: true })).toBeInTheDocument()
-  expect(screen.getByRole('switch')).toHaveAttribute('aria-checked', 'true')
+  expect(screen.getByRole('switch', { hidden: true })).toHaveAttribute('aria-checked', 'true')
 })
 
 test('clicking the card calls onToggle exactly once', () => {
@@ -47,7 +47,7 @@ test('clicking the card calls onToggle exactly once', () => {
 test('clicking the corner switch also calls onToggle exactly once (does not double-fire via bubbling)', () => {
   const onToggle = vi.fn()
   render(<ModelCard model={MODEL} selected={false} onToggle={onToggle} />)
-  fireEvent.click(screen.getByRole('switch'))
+  fireEvent.click(screen.getByRole('switch', { hidden: true }))
   expect(onToggle).toHaveBeenCalledTimes(1)
 })
 
@@ -67,12 +67,14 @@ test('focusing the card and pressing Enter, then Space, calls onToggle exactly o
 test('pressing a key on the corner switch does not double-fire onToggle via bubbling to the card', () => {
   const onToggle = vi.fn()
   render(<ModelCard model={MODEL} selected={false} onToggle={onToggle} />)
-  fireEvent.keyDown(screen.getByRole('switch'), { key: 'Enter' })
+  fireEvent.keyDown(screen.getByRole('switch', { hidden: true }), { key: 'Enter' })
   expect(onToggle).toHaveBeenCalledTimes(1)
 })
 
-test('the corner switch is not a separate tab stop (tabIndex -1); the card carries keyboard focus', () => {
+test('the corner switch is aria-hidden and not focusable; the card carries keyboard focus', () => {
   render(<ModelCard model={MODEL} selected={false} onToggle={() => {}} />)
-  expect(screen.getByRole('switch')).toHaveAttribute('tabindex', '-1')
+  const corner = screen.getByRole('switch', { hidden: true })
+  expect(corner).toHaveAttribute('aria-hidden', 'true')
+  expect(corner).toHaveAttribute('tabindex', '-1')
   expect(screen.getByRole('button', { name: /CNN from scratch/i })).toHaveAttribute('tabindex', '0')
 })

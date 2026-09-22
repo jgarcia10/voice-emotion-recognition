@@ -17,10 +17,6 @@ CS231N_ATTR = 'Source: Stanford CS231n, "Convolutional Neural Networks (CNNs / C
 DUMOULIN_ATTR = 'Dumoulin & Visin, "A guide to convolution arithmetic for deep learning," arXiv:1603.07285, 2016'
 
 
-def _attribution(slide, text):
-    T._text(slide, text, 0.55, 6.75, 8, 0.3, 8, T.MUTED)
-
-
 def _findings(index, stats_dir):
     langs = [l for l in figures.LANG_LABEL if any(r["language"] == l and r["arch"] in figures.CNNS for r in index["runs"])]
     best = {l: figures.best_cnn(index, l) for l in langs}
@@ -150,14 +146,14 @@ def build(out: Path, stats_dir: Path, clip, repo_url: str, web_url: str) -> Path
                   ("Parameter sharing: ", "the same 9 weights are reused at every position — few parameters, translation-equivariant."),
                   ("Depth: ", "32 filters → 32 feature maps; each learns a different pattern.")], O, w=5.6, size=15)
     T.picture(s, cf["conv"], 6.5, 1.5, 6.2)
-    _attribution(s, CS231N_ATTR)
+    T.attribution(s, CS231N_ATTR)
 
     s = T.content_slide(prs, "cnn", "Padding, stride and the size of the output", O)
     T.bullets(s, ["Output size = (W − F + 2P) / S + 1",
                   "64 × 301 mel image, 3×3 filter, padding 1, stride 1 → 64 × 301: 'same' padding keeps the size",
                   ("Stride 2 ", "halves the map — a cheap way to zoom out")], O, w=5.6, size=15)
     T.picture(s, cf["padding_stride"], 6.5, 1.5, 6.2)
-    _attribution(s, DUMOULIN_ATTR)
+    T.attribution(s, DUMOULIN_ATTR)
 
     s = T.content_slide(prs, "cnn", "Pooling and depth: from edges to emotion", O)
     T.bullets(s, [("Max-pooling ", "keeps the strongest response in each 2×2 window: half the size, more robust to small shifts."),
@@ -174,7 +170,7 @@ def build(out: Path, stats_dir: Path, clip, repo_url: str, web_url: str) -> Path
                    "of context at 10 ms per frame — a phrase, not a syllable — without pooling away resolution."),
                   ("Our design: ", "neither reference paper uses dilation; Model 3 tests whether it helps.")], O, w=5.6, size=15)
     T.picture(s, cf["receptive_field"], 6.5, 1.5, 6.2)
-    _attribution(s, DUMOULIN_ATTR)
+    T.attribution(s, DUMOULIN_ATTR)
 
     s = T.content_slide(prs, "cnn", "Why it works on a spectrogram", O)
     T.bullets(s, ["A spectrogram is an image whose axes are time and frequency.",
@@ -182,7 +178,7 @@ def build(out: Path, stats_dir: Path, clip, repo_url: str, web_url: str) -> Path
                   ("Translation in time ", "is the invariance we want: the same filter fires wherever the pattern occurs."),
                   ("Frequency is different: ", "shifting a pattern up changes the pitch, so the network keeps frequency position (we pool it less).")], O, w=5.6, size=15)
     T.picture(s, cf["spectrogram_patches"], 6.5, 1.5, 6.2)
-    _attribution(s, CS231N_ATTR)
+    T.attribution(s, CS231N_ATTR)
 
     s = T.content_slide(prs, "model 1", "A CNN trained from scratch", O)
     T.bullets(s, ["Four blocks: two 3×3 convolutions + batch-norm + ReLU, then 2×2 max-pooling; 32 → 64 → 128 → 256 channels.",
@@ -198,7 +194,7 @@ def build(out: Path, stats_dir: Path, clip, repo_url: str, web_url: str) -> Path
 
     s = T.content_slide(prs, "model 3", "Dilated CNN: see further without shrinking the picture", O)
     T.bullets(s, ["Dilated kernels skip samples: a 3×3 kernel with dilation 8 spans 17 frames.",
-                  "Rates 1-2-4-8-16-32 along time give a receptive field of about 1.3 s — a whole phrase — with no temporal pooling.",
+                  f"Rates 1-2-4-8-16-32 along time give a receptive field of about {rf / 100:.1f} s — a whole phrase — with no temporal pooling.",
                   "Prosody unfolds over hundreds of milliseconds; this keeps frame resolution while seeing that far.",
                   ("Our own design. ", "Neither reference paper uses dilation; we test whether it helps.")], O, w=11.8, size=17)
 

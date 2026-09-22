@@ -1,8 +1,9 @@
 import { motion, useReducedMotion } from 'framer-motion'
 import { useId, useRef } from 'react'
 import type { KeyboardEvent } from 'react'
+import { tint } from '../lib/colors'
 
-export type ArchTabOption = { value: string; label: string; count: number }
+export type ArchTabOption = { value: string; label: string; count: number; color?: string }
 
 export function ArchTabs({ options, value, onChange, ariaLabel }: {
   options: ArchTabOption[]
@@ -38,6 +39,7 @@ export function ArchTabs({ options, value, onChange, ariaLabel }: {
             {selected && (
               <motion.div layoutId={reduceMotion ? undefined : `arch-tab-thumb-${uid}`} data-testid="arch-tab-thumb"
                 className="arch-tab-thumb"
+                style={option.color ? { background: tint(option.color, 0.18), borderColor: tint(option.color, 0.35) } : undefined}
                 transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 500, damping: 35 }} />
             )}
             <span className="relative">{option.label}</span>

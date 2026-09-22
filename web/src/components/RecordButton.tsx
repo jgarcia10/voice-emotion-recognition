@@ -1,13 +1,6 @@
 import { motion, useReducedMotion } from 'framer-motion'
 import { useEffect, useState } from 'react'
-
-function tint(hex: string, alpha: number) {
-  const h = hex.replace('#', '')
-  const r = parseInt(h.slice(0, 2), 16)
-  const g = parseInt(h.slice(2, 4), 16)
-  const b = parseInt(h.slice(4, 6), 16)
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`
-}
+import { tint } from '../lib/colors'
 
 export function RecordButton({ recording, busy, elapsed, max, analyser, onStart, onStop, glowColor = '#f43f5e' }: {
   recording: boolean; busy: boolean; elapsed: number; max: number
