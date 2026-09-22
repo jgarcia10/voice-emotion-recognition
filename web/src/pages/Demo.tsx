@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { useEffect, useMemo, useState } from 'react'
 import { EmotionBars } from '../components/EmotionBars'
 import { Glass } from '../components/Glass'
@@ -14,6 +14,7 @@ const MAX_SECONDS = 8
 type Phase = 'ready' | 'waking' | 'analysing' | 'done' | 'error'
 
 export default function Demo({ onEmotion }: { onEmotion: (color?: string) => void }) {
+  const reduceMotion = useReducedMotion()
   const rec = useRecorder(MAX_SECONDS)
   const [models, setModels] = useState<ModelInfo[]>([])
   const [language, setLanguage] = useState('en')
@@ -94,7 +95,8 @@ export default function Demo({ onEmotion }: { onEmotion: (color?: string) => voi
 
       <AnimatePresence>
         {result && (
-          <motion.div key="result" className="grid gap-5" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+          <motion.div key="result" className="grid gap-5" initial={reduceMotion ? false : { opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={reduceMotion ? { duration: 0 } : undefined}>
             <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
               {result.predictions.map((p) => <EmotionBars key={p.model_id} prediction={p} />)}
             </div>

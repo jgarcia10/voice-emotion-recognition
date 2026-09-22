@@ -1,9 +1,10 @@
-import { motion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 import { useEffect, useRef } from 'react'
 import { COLORMAP_LUT } from '../lib/colormap'
 
 export function MelHeatmap({ data }: { data: number[][] }) {
   const ref = useRef<HTMLCanvasElement>(null)
+  const reduceMotion = useReducedMotion()
   useEffect(() => {
     const rows = data.length, cols = data[0]?.length ?? 0
     if (!rows || !cols) return
@@ -18,7 +19,8 @@ export function MelHeatmap({ data }: { data: number[][] }) {
   }, [data])
   return (
     <motion.div className="overflow-hidden rounded-xl border border-white/10"
-      initial={{ clipPath: 'inset(0 100% 0 0)' }} animate={{ clipPath: 'inset(0 0% 0 0)' }} transition={{ duration: 0.9, ease: 'easeOut' }}>
+      initial={reduceMotion ? false : { clipPath: 'inset(0 100% 0 0)' }} animate={{ clipPath: 'inset(0 0% 0 0)' }}
+      transition={reduceMotion ? { duration: 0 } : { duration: 0.9, ease: 'easeOut' }}>
       <canvas ref={ref} className="block h-40 w-full" style={{ imageRendering: 'pixelated' }}
         role="img" aria-label="Log-mel spectrogram used as model input" />
     </motion.div>

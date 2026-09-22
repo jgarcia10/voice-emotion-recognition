@@ -1,8 +1,9 @@
-import { motion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 
 type Series = { values: (number | null)[]; color: string; label: string }
 
 export function SignalPlot({ series, height = 120, min, max }: { series: Series[]; height?: number; min?: number; max?: number }) {
+  const reduceMotion = useReducedMotion()
   const W = 600
   const all = series.flatMap((s) => s.values).filter((v): v is number => v != null)
   const lo = min ?? Math.min(...all), hi = max ?? Math.max(...all)
@@ -23,7 +24,8 @@ export function SignalPlot({ series, height = 120, min, max }: { series: Series[
         aria-label={series.map((s) => s.label).join(' and ')}>
         {series.map((s) => (
           <motion.path key={s.label} d={path(s.values)} fill="none" stroke={s.color} strokeWidth={1.8} vectorEffect="non-scaling-stroke"
-            initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.1, ease: 'easeOut' }} />
+            initial={reduceMotion ? false : { pathLength: 0 }} animate={{ pathLength: 1 }}
+            transition={reduceMotion ? { duration: 0 } : { duration: 1.1, ease: 'easeOut' }} />
         ))}
       </svg>
       <figcaption className="mt-1 flex flex-wrap gap-3 text-xs text-[var(--muted)]">
