@@ -36,6 +36,23 @@ test('ArrowRight moves selection to the next option', () => {
   expect(onChange).toHaveBeenCalledWith('b')
 })
 
+test('ArrowRight moves DOM focus to the newly selected radio', () => {
+  render(<Segmented options={options} value="a" onChange={() => {}} ariaLabel="Choose" />)
+  screen.getByRole('radio', { name: 'Option A' }).focus()
+  fireEvent.keyDown(screen.getByRole('radio', { name: 'Option A' }), { key: 'ArrowRight' })
+  expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Option B' }))
+})
+
+test('two Segmented instances on one page each have exactly one thumb', () => {
+  render(
+    <>
+      <Segmented options={options} value="a" onChange={() => {}} ariaLabel="First" />
+      <Segmented options={options} value="b" onChange={() => {}} ariaLabel="Second" />
+    </>,
+  )
+  expect(screen.getAllByTestId('segmented-thumb')).toHaveLength(2)
+})
+
 test('ArrowLeft wraps around to the previous (last) option', () => {
   const onChange = vi.fn()
   render(<Segmented options={options} value="a" onChange={onChange} ariaLabel="Choose" />)
