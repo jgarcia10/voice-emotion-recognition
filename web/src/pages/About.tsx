@@ -57,7 +57,7 @@ export default function About() {
         <p className="mb-0 mt-3 text-xs text-[var(--muted)]">For reference, this correlation measure scores about {EGG_CORR_BASELINE.toFixed(2)} on unrelated signals, so {egg.waveform_corr_median.toFixed(2)} indicates genuine but moderate alignment.</p>
       </Glass>}
       <Glass><h2 className="m-0 text-base font-semibold">Privacy</h2>
-        <p className="mb-0">Your recording is sent to the model server, analysed in memory and discarded. Nothing is stored.</p></Glass>
+        <p className="mb-0">Your recording is sent to the model server, processed transiently and discarded — nothing is kept. (The server may spool uploads larger than 1 MB to a temporary file while parsing; it is deleted when the request ends.)</p></Glass>
     </div>
   )
 }
