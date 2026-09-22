@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import type { ModelInfo } from '../lib/api'
 import Demo from './Demo'
@@ -53,7 +53,30 @@ test('falls back to all models for a language where every model is feat-based, a
 
   // Default language is 'en', where both available models are feat-based, so the
   // fallback (preferred.length ? preferred : available) selects both of them.
-  const enChips = await screen.findAllByRole('button', { name: /uar 50%/i, pressed: true })
-  expect(enChips).toHaveLength(2)
-  enChips.forEach((chip) => expect(chip).toHaveAttribute('aria-pressed', 'true'))
+  const enCards = await screen.findAllByRole('button', { name: /50%/, pressed: true })
+  expect(enCards).toHaveLength(2)
+  enCards.forEach((card) => expect(card).toHaveAttribute('aria-pressed', 'true'))
+})
+
+test('"CNNs only" is disabled and a no-op when the current language (English) has no CNN model', async () => {
+  render(<Demo onEmotion={() => {}} />)
+  await screen.findAllByRole('button', { name: /50%/, pressed: true })
+
+  const cnnButton = screen.getByRole('button', { name: 'CNNs only' })
+  expect(cnnButton).toBeDisabled()
+  expect(cnnButton).toHaveAttribute('title', 'no CNN for this language yet')
+
+  fireEvent.click(cnnButton)
+  const stillSelected = screen.getAllByRole('button', { name: /50%/, pressed: true })
+  expect(stillSelected).toHaveLength(2)
+})
+
+test('switching the language to German via the segmented control selects the German CNN model', async () => {
+  render(<Demo onEmotion={() => {}} />)
+  await screen.findAllByRole('button', { name: /50%/, pressed: true })
+
+  fireEvent.click(screen.getByRole('radio', { name: 'German' }))
+
+  const deCard = await screen.findByRole('button', { name: /60%/, pressed: true })
+  expect(deCard).toBeInTheDocument()
 })

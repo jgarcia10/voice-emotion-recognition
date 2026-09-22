@@ -1,17 +1,22 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { EmotionBars } from '../components/EmotionBars'
 import { Glass } from '../components/Glass'
 import { LiveSpectrogram } from '../components/LiveSpectrogram'
 import { MelHeatmap } from '../components/MelHeatmap'
+import { ModelCard } from '../components/ModelCard'
 import { RecordButton } from '../components/RecordButton'
+import { Segmented } from '../components/Segmented'
 import { SignalPlot } from '../components/SignalPlot'
 import { useRecorder } from '../hooks/useRecorder'
-import { ARCH_LABEL, LANG_LABEL, getModels, predict, wake, type Analysis, type ModelInfo } from '../lib/api'
+import { LANG_LABEL, getModels, predict, wake, type Analysis, type ModelInfo } from '../lib/api'
 import { emotionColor } from '../lib/emotions'
 
 const MAX_SECONDS = 8
 type Phase = 'ready' | 'waking' | 'analysing' | 'done' | 'error'
+
+const LANG_COLOR: Record<string, string> = { de: '#7c8cff', en: '#22d3ee', es: '#fbbf24', pt: '#84cc16', multi: '#a855f7' }
+const LANGUAGE_OPTIONS = Object.keys(LANG_LABEL).map((l) => ({ value: l, label: LANG_LABEL[l], color: LANG_COLOR[l] }))
 
 export default function Demo({ onEmotion }: { onEmotion: (color?: string) => void }) {
   const reduceMotion = useReducedMotion()
@@ -30,6 +35,7 @@ export default function Demo({ onEmotion }: { onEmotion: (color?: string) => voi
   }, [])
 
   const available = useMemo(() => models.filter((m) => m.language === language), [models, language])
+  const cnnModels = useMemo(() => available.filter((m) => m.input_kind !== 'feat'), [available])
   useEffect(() => {
     const preferred = available.filter((m) => m.input_kind !== 'feat')
     setChosen((preferred.length ? preferred : available).map((m) => m.id))
@@ -60,8 +66,10 @@ export default function Demo({ onEmotion }: { onEmotion: (color?: string) => voi
     : phase === 'error' ? message
     : 'Press record and say a sentence with feeling.'
 
+  const rootStyle = { '--lang-accent': LANG_COLOR[language] ?? '#7c8cff' } as CSSProperties
+
   return (
-    <div className="grid gap-5">
+    <div className="grid gap-5" style={rootStyle}>
       <Glass>
         <h1 className="m-0 text-2xl font-bold sm:text-4xl">Hear the emotion in a voice</h1>
         <p className="mt-2 max-w-2xl text-sm text-[var(--muted)]">
@@ -69,31 +77,56 @@ export default function Demo({ onEmotion }: { onEmotion: (color?: string) => voi
         </p>
         <div className="mt-5"><LiveSpectrogram analyser={rec.analyser} active={recording} /></div>
         <div className="mt-5 grid items-center gap-5 sm:grid-cols-[auto_1fr]">
-          <RecordButton recording={recording} busy={phase === 'analysing' || rec.status === 'requesting'}
-            elapsed={rec.elapsed} max={MAX_SECONDS} analyser={rec.analyser} onStart={rec.start} onStop={rec.stop} />
-          <div className="grid gap-3">
+          <div className="relative grid place-items-center">
+            <div aria-hidden className="pointer-events-none absolute inset-0 rounded-full opacity-40 blur-2xl transition-colors"
+              style={{ background: 'var(--lang-accent)' }} />
+            <RecordButton recording={recording} busy={phase === 'analysing' || rec.status === 'requesting'}
+              elapsed={rec.elapsed} max={MAX_SECONDS} analyser={rec.analyser} onStart={rec.start} onStop={rec.stop}
+              glowColor={LANG_COLOR[language]} />
+          </div>
+          <div className="grid gap-4">
             <p role="status" aria-live="polite" className={`m-0 text-sm ${phase === 'error' ? 'text-rose-300' : ''}`}>{status}</p>
-            <div className="flex flex-wrap gap-2">
-              {Object.keys(LANG_LABEL).map((l) => (
-                <button key={l} type="button" onClick={() => setLanguage(l)} aria-pressed={language === l}
-                  className={`rounded-full border px-3 py-1 text-xs transition ${language === l ? 'border-white/40 bg-white/15' : 'border-white/10 text-[var(--muted)]'}`}>
-                  {LANG_LABEL[l]}</button>))}
+
+            <Segmented ariaLabel="Language" options={LANGUAGE_OPTIONS} value={language} onChange={setLanguage} />
+
+            <div className="grid gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-baseline gap-2 text-xs">
+                  <span className="font-semibold text-[var(--text)]">Models</span>
+                  <span className="text-[var(--muted)]">{chosen.length} of {available.length} selected</span>
+                </div>
+                <div className="flex gap-3 text-xs">
+                  <button type="button" onClick={() => setChosen(available.map((m) => m.id))}
+                    className="text-[var(--muted)] underline decoration-dotted underline-offset-2 transition hover:text-[var(--text)]">
+                    All
+                  </button>
+                  <button type="button" disabled={cnnModels.length === 0}
+                    onClick={() => setChosen(cnnModels.map((m) => m.id))}
+                    title={cnnModels.length === 0 ? 'no CNN for this language yet' : undefined}
+                    className="text-[var(--muted)] underline decoration-dotted underline-offset-2 transition hover:text-[var(--text)] disabled:cursor-not-allowed disabled:opacity-40 disabled:no-underline disabled:hover:text-[var(--muted)]">
+                    CNNs only
+                  </button>
+                </div>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <AnimatePresence mode="popLayout" initial={false}>
+                  {available.map((m) => (
+                    <motion.div key={m.id} layout={!reduceMotion}
+                      initial={reduceMotion ? false : { opacity: 0, scale: 0.96 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
+                      transition={reduceMotion ? { duration: 0 } : undefined}>
+                      <ModelCard model={m} selected={chosen.includes(m.id)}
+                        onToggle={() => setChosen(chosen.includes(m.id) ? chosen.filter((c) => c !== m.id) : [...chosen, m.id])} />
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
+              </div>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {available.map((m) => {
-                const on = chosen.includes(m.id)
-                return (
-                  <button key={m.id} type="button" aria-pressed={on}
-                    onClick={() => setChosen(on ? chosen.filter((c) => c !== m.id) : [...chosen, m.id])}
-                    title={m.speaker_independent ? undefined
-                      : 'This corpus (e.g. MESD) does not identify its speakers, so the split is not guaranteed speaker-independent — the same voice may appear in both training and test.'}
-                    className={`rounded-full border px-3 py-1 text-xs transition ${on ? 'border-[var(--accent)] bg-[var(--accent)]/20' : 'border-white/10 text-[var(--muted)]'}`}>
-                    {ARCH_LABEL[m.arch] ?? m.arch} · UAR {(m.uar * 100).toFixed(0)}%
-                    {!m.speaker_independent && ' · ⚠ not speaker-independent'}</button>)
-              })}
-            </div>
-            <label className="text-xs text-[var(--muted)]">or upload audio:{' '}
-              <input type="file" accept="audio/*" onChange={(e) => e.target.files?.[0] && run(e.target.files[0])} />
+
+            <label className="glass inline-flex w-fit cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-xs text-[var(--muted)] transition hover:text-[var(--text)]">
+              Upload a clip
+              <input type="file" accept="audio/*" className="hidden" onChange={(e) => e.target.files?.[0] && run(e.target.files[0])} />
             </label>
           </div>
         </div>
