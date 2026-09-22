@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 
-from deck import figures, theme as T
+from deck import cnn_figures, figures, theme as T
 
 ROOT = Path(__file__).resolve().parent.parent
 RUBRIC = [("Working live demo (record → prediction)", 30), ("Model quality and honest, speaker-independent evaluation", 25),
@@ -12,6 +12,13 @@ RUBRIC = [("Working live demo (record → prediction)", 30), ("Model quality and
           ("README: method, results, who did what", 10)]
 AUTHOR = "Juan José García Cárdenas"
 EGG_CORR_BASELINE = 0.36  # median waveform correlation on unrelated smooth signals; see docs/results.md
+CNN_SECTION_TITLE = "How a CNN\nsees"
+CS231N_ATTR = 'Source: Stanford CS231n, "Convolutional Neural Networks (CNNs / ConvNets)" notes, cs231n.github.io/convolutional-networks/'
+DUMOULIN_ATTR = 'Dumoulin & Visin, "A guide to convolution arithmetic for deep learning," arXiv:1603.07285, 2016'
+
+
+def _attribution(slide, text):
+    T._text(slide, text, 0.55, 6.75, 8, 0.3, 8, T.MUTED)
 
 
 def _findings(index, stats_dir):
@@ -60,6 +67,7 @@ def build(out: Path, stats_dir: Path, clip, repo_url: str, web_url: str) -> Path
     stats_dir = Path(stats_dir)
     index = json.loads((stats_dir / "index.json").read_text())
     figs = figures.make_all(stats_dir, clip, web_url, ROOT / "deck" / "build")
+    cf = cnn_figures.make_all(ROOT / "deck" / "build" / "cnn")
     prs = T.new_deck()
     B, O, R = T.BLUE, T.ORANGE, T.RED
 
@@ -78,9 +86,12 @@ def build(out: Path, stats_dir: Path, clip, repo_url: str, web_url: str) -> Path
     T.bullets(s, ["The same sentence can be angry, sad or joyful — the words do not change, the voice does.",
                   ("Cues: ", "pitch and its movement, loudness, speaking rate, voice quality."),
                   ("Uses: ", "assistive and social robots, call triage, mental-health monitoring."),
-                  ("Care: ", "consent, bias across languages and speakers, and never covert use.")], B, w=11.8, size=17)
+                  ("Care: ", "consent, bias across languages and speakers, and never covert use.")], B, w=5.6, size=15)
+    T.picture(s, cf["speaker_wave"], 6.5, 1.5, 6.2, caption="illustration")
+    T.picture(s, cf["emotion_pair"], 0.55, 4.3, 5.8)
 
     s = T.content_slide(prs, "labels", "The “big six” emotions, plus neutral", B)
+    T.picture(s, cf["emotion_icons"], 0.7, 1.4, 11.9)
     T.table(s, [["Emotion", "What the voice tends to do"],
                 ["Anger", "Loud, fast, high and widely varying pitch, tense voice"],
                 ["Happiness", "Raised pitch, lively contour, bright timbre"],
@@ -88,22 +99,24 @@ def build(out: Path, stats_dir: Path, clip, repo_url: str, web_url: str) -> Path
                 ["Fear", "High pitch, fast, irregular, trembling"],
                 ["Disgust", "Slow, lowered pitch, creaky or nasal"],
                 ["Surprise", "Sudden pitch jump, short, rising contour"],
-                ["Neutral", "The speaker's baseline — the reference for everything else"]], 0.7, 1.7, 11.9, [2, 7], B, size=13)
+                ["Neutral", "The speaker's baseline — the reference for everything else"]], 0.7, 2.7, 11.9, [2, 7], B, size=12)
 
     s = T.content_slide(prs, "data", "Five corpora, four languages", B)
+    T.picture(s, cf["language_chips"], 0.7, 1.4, 11.9)
     T.table(s, [["Corpus", "Language", "Clips", "Speakers", "Emotions"],
                 ["EmoDB", "German", "535", "10", "6 + boredom, no surprise"],
                 ["RAVDESS", "English", "1,440", "24", "big six + neutral + calm"],
                 ["CREMA-D", "English", "7,442", "91", "5 + neutral, no surprise"],
                 ["MESD", "Spanish", "~1,150", "not identified", "5 + neutral, no surprise"],
-                ["emoUERJ", "Portuguese", "377", "8", "happiness, anger, sadness, neutral"]], 0.7, 1.7, 11.9, [2, 2, 1.3, 2, 4.6], B, size=12.5)
-    T.callout(s, "Only anger, happiness, sadness and neutral exist in all four languages.", B, 0.7, 5.0, 11.9, 0.9)
+                ["emoUERJ", "Portuguese", "377", "8", "happiness, anger, sadness, neutral"]], 0.7, 2.6, 11.9, [2, 2, 1.3, 2, 4.6], B, size=11.5)
+    T.callout(s, "Only anger, happiness, sadness and neutral exist in all four languages.", B, 0.7, 5.6, 11.9, 0.9)
 
     s = T.content_slide(prs, "data", "The trap: testing on voices the model already knows", B)
     T.bullets(s, ["Split clips at random and the same actor lands in training and test — the network can recognise the person, not the feeling.",
                   "That is how a published CNN reaches 99.89 % on a corpus with only two speakers.",
                   ("Our rule: ", "no speaker ever appears in two splits."),
-                  ("Few speakers? ", "Leave-speakers-out cross-validation, so every number is on unseen voices.")], B, w=11.8, size=17)
+                  ("Few speakers? ", "Leave-speakers-out cross-validation, so every number is on unseen voices.")], B, w=5.6, size=15)
+    T.picture(s, cf["leakage"], 6.4, 1.5, 6.4)
 
     T.section_slide(prs, 2, "From sound\nto a prediction", "Features, three CNNs, and what they achieve.", O)
 
@@ -128,6 +141,48 @@ def build(out: Path, stats_dir: Path, clip, repo_url: str, web_url: str) -> Path
         egg_points = ["EmoDB includes recordings with a real laryngograph channel — ground truth for our estimate.",
                       "Validation has not been run for this build."]
     T.bullets(s, egg_points, O, x=7.2, w=5.5, size=14)
+
+    T.section_slide(prs, 3, CNN_SECTION_TITLE, "Five ideas that make convolutional networks work on spectrograms.", O)
+
+    s = T.content_slide(prs, "cnn", "Convolution: a small filter that slides", O)
+    T.bullets(s, ["A 3×3 filter is dotted with every 3×3 patch of the input; the result is one number per position.",
+                  ("Local connectivity: ", "each output looks at a small neighbourhood, not the whole image."),
+                  ("Parameter sharing: ", "the same 9 weights are reused at every position — few parameters, translation-equivariant."),
+                  ("Depth: ", "32 filters → 32 feature maps; each learns a different pattern.")], O, w=5.6, size=15)
+    T.picture(s, cf["conv"], 6.5, 1.5, 6.2)
+    _attribution(s, CS231N_ATTR)
+
+    s = T.content_slide(prs, "cnn", "Padding, stride and the size of the output", O)
+    T.bullets(s, ["Output size = (W − F + 2P) / S + 1",
+                  "64 × 301 mel image, 3×3 filter, padding 1, stride 1 → 64 × 301: 'same' padding keeps the size",
+                  ("Stride 2 ", "halves the map — a cheap way to zoom out")], O, w=5.6, size=15)
+    T.picture(s, cf["padding_stride"], 6.5, 1.5, 6.2)
+    _attribution(s, DUMOULIN_ATTR)
+
+    s = T.content_slide(prs, "cnn", "Pooling and depth: from edges to emotion", O)
+    T.bullets(s, [("Max-pooling ", "keeps the strongest response in each 2×2 window: half the size, more robust to small shifts."),
+                  ("Stacking ", "conv → ReLU → pool four times builds a hierarchy: edges → harmonic stripes → syllable-scale patterns."),
+                  ("Global average pooling ", "turns the last maps into one vector, then a fully connected layer votes for the emotion."),
+                  "This is exactly our Model 1."], O, w=11.8, h=2.2, size=14)
+    T.picture(s, cf["depth"], 2.5, 3.9, 8.3)
+
+    rf = cnn_figures.receptive_fields([1, 2, 4, 8, 16, 32])[-1]
+    s = T.content_slide(prs, "cnn", "Receptive field and dilation: seeing a whole phrase", O)
+    T.bullets(s, [("Receptive field: ", "how much of the input one output value can see; it grows with every layer."),
+                  ("Dilated kernels ", "skip samples: effective size k + (k−1)(d−1); a 3×3 kernel with dilation 8 spans 17 frames."),
+                  (f"Rates 1–2–4–8–16–32 → {rf} frames ≈ {rf / 100:.2f} s ",
+                   "of context at 10 ms per frame — a phrase, not a syllable — without pooling away resolution."),
+                  ("Our design: ", "neither reference paper uses dilation; Model 3 tests whether it helps.")], O, w=5.6, size=15)
+    T.picture(s, cf["receptive_field"], 6.5, 1.5, 6.2)
+    _attribution(s, DUMOULIN_ATTR)
+
+    s = T.content_slide(prs, "cnn", "Why it works on a spectrogram", O)
+    T.bullets(s, ["A spectrogram is an image whose axes are time and frequency.",
+                  ("Harmonics ", "are horizontal stripes; formant movement bends them; onsets are vertical edges — all local patterns."),
+                  ("Translation in time ", "is the invariance we want: the same filter fires wherever the pattern occurs."),
+                  ("Frequency is different: ", "shifting a pattern up changes the pitch, so the network keeps frequency position (we pool it less).")], O, w=5.6, size=15)
+    T.picture(s, cf["spectrogram_patches"], 6.5, 1.5, 6.2)
+    _attribution(s, CS231N_ATTR)
 
     s = T.content_slide(prs, "model 1", "A CNN trained from scratch", O)
     T.bullets(s, ["Four blocks: two 3×3 convolutions + batch-norm + ReLU, then 2×2 max-pooling; 32 → 64 → 128 → 256 channels.",
@@ -161,10 +216,12 @@ def build(out: Path, stats_dir: Path, clip, repo_url: str, web_url: str) -> Path
     T.cards(s, _findings(index, stats_dir), O)
 
     s = T.content_slide(prs, "demo", "Try it now", O)
-    T.picture(s, figs["qr"], 0.9, 1.7, 3.6)
+    T.picture(s, figs["qr"], 0.7, 1.7, 3.0)
+    T.picture(s, ROOT / "deck" / "illustrations" / "demo_screenshot.png", 4.6, 1.45, 7.0,
+              caption="the live demo — record, watch the spectrogram, compare models")
     T.bullets(s, [("Open ", web_url), "Press record and say a sentence with feeling.",
                   "Watch the spectrogram scroll live, then see what each network hears.",
-                  "Switch language and compare the models side by side."], O, x=5.0, w=7.7, size=18)
+                  "Switch language and compare the models side by side."], O, x=0.55, y=4.9, w=4.0, size=12)
 
     s = T.content_slide(prs, "beyond cnns", "What else is in the project", O)
     T.picture(s, figs["all_models"], 0.6, 1.5, 8.2)
@@ -172,13 +229,14 @@ def build(out: Path, stats_dir: Path, clip, repo_url: str, web_url: str) -> Path
                   ("One-vs-rest detectors: ", "a separate small network per emotion."),
                   ("Next: ", "transformer speech encoders and diffusion-based augmentation.")], O, x=9.0, w=3.8, size=12.5)
 
-    T.section_slide(prs, 3, "Your assignment", "Groups of 3 · CNNs only · due 29/09/2026.", R)
+    T.section_slide(prs, 4, "Your assignment", "Groups of 3 · CNNs only · due 29/09/2026.", R)
 
     s = T.content_slide(prs, "assignment", "Build your own voice-emotion CNN", R)
     T.bullets(s, [("Teams: ", "groups of 3."),
                   ("Models: ", "CNNs only — at least one trained from scratch and one using transfer learning."),
                   ("Data: ", "at least one public corpus, evaluated on speakers the model never saw."),
-                  ("App: ", "a deployed web page where anyone can record their voice, see its spectrogram and get a prediction.")], R, w=11.8, h=3.3, size=17)
+                  ("App: ", "a deployed web page where anyone can record their voice, see its spectrogram and get a prediction.")], R, w=6.4, h=3.3, size=16)
+    T.picture(s, cf["team_laptop"], 7.2, 1.5, 5.6)
     T.callout(s, "Due 29/09/2026 — submit two links: your repository and your live app.", R, 0.7, 5.35, 11.9, 1.1, size=20)
 
     s = T.content_slide(prs, "assignment", "How it will be graded", R)
