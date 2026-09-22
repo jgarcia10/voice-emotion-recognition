@@ -1,3 +1,4 @@
+import { useReducedMotion } from 'framer-motion'
 import { useEffect, useRef } from 'react'
 import { COLORMAP_LUT } from '../lib/colormap'
 
@@ -8,6 +9,7 @@ const invMel = (m: number) => 700 * (10 ** (m / 2595) - 1)
 
 export function LiveSpectrogram({ analyser, active }: { analyser: AnalyserNode | null; active: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
+  const reducedMotion = useReducedMotion()
 
   useEffect(() => {
     const canvas = ref.current!
@@ -33,6 +35,9 @@ export function LiveSpectrogram({ analyser, active }: { analyser: AnalyserNode |
       raf = requestAnimationFrame(draw)
       const { width: w, height: h } = canvas
       if (!w || !h) return
+      // The scroll is the recorded signal, not decoration: keep painting real
+      // frames while recording even under prefers-reduced-motion. Only the
+      // idle shimmer (a purely cosmetic placeholder) is frozen for reduced motion.
       if (reduced && !active) return
       const step = Math.max(1, Math.round(STEP * dpr))
       ctx.drawImage(canvas, -step, 0)
@@ -63,7 +68,7 @@ export function LiveSpectrogram({ analyser, active }: { analyser: AnalyserNode |
         <span>8 kHz</span><span>1 kHz</span><span>0</span>
       </div>
       {active && <span className="absolute right-3 top-3 flex items-center gap-2 rounded-full bg-black/40 px-2.5 py-1 text-xs">
-        <span className="h-2 w-2 animate-pulse rounded-full bg-rose-500" /> LIVE</span>}
+        <span className={`h-2 w-2 rounded-full bg-rose-500 ${reducedMotion ? '' : 'animate-pulse'}`} /> LIVE</span>}
     </div>
   )
 }
