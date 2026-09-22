@@ -9,7 +9,7 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib.patches import Circle, FancyBboxPatch, Polygon, Rectangle, Wedge
+from matplotlib.patches import Arc, Circle, FancyBboxPatch, Rectangle, Wedge
 
 from deck.figures import ARCH_LABEL, BLUE, GREY, LANG_LABEL, LIGHT, ORANGE, RED  # noqa: F401  (rcParams side effect)
 
@@ -464,38 +464,31 @@ def fig_emotion_icons(out_dir) -> Path:
 # 10. speaker_wave
 # ---------------------------------------------------------------------------
 
-def _head_profile(ax, cx, cy, scale, color, neck_bottom):
-    """A stylised side-profile head as ONE filled polygon (no shape underneath): a
-    12-point arc for the rounded back of the head, a forehead, a nose triangle
-    protruding ~15% of the head width, an open-mouth notch, a chin/jaw, and a short
-    neck rectangle running down to `neck_bottom` (an absolute y in data coordinates,
-    e.g. the bottom of the frame)."""
-    neck_bottom_local = (neck_bottom - cy) / scale
-    front = [
-        (0.15, 1.05),   # forehead top
-        (0.50, 0.75),   # forehead
-        (0.58, 0.50),   # brow
-        (0.48, 0.33),   # bridge indent (between brow and nose)
-        (0.90, 0.08),   # NOSE TIP -- protrudes ~15% of head width beyond the face
-        (0.52, -0.02),  # under nose
-        (0.60, -0.16),  # upper lip
-        (0.34, -0.26),  # OPEN MOUTH notch
-        (0.60, -0.36),  # lower lip
-        (0.46, -0.58),  # chin
-        (0.15, -0.80),  # jaw
-        (0.05, -0.94),  # neck front top
-        (0.05, neck_bottom_local),   # neck front bottom
-        (-0.30, neck_bottom_local),  # neck back bottom
-        (-0.30, -0.94),  # neck back top
-    ]
-    back_arc = [
-        (-0.58, -0.87), (-0.82, -0.67), (-0.98, -0.38), (-1.05, -0.06),
-        (-1.05, 0.26), (-0.98, 0.56), (-0.82, 0.80), (-0.60, 0.96),
-        (-0.30, 1.03), (-0.05, 1.00),
-    ]
-    verts = [(cx + vx * scale, cy + vy * scale) for vx, vy in front + back_arc]
-    ax.add_patch(Polygon(verts, closed=True, facecolor=color, edgecolor="none"))
-    return cx + 0.60 * scale, cy - 0.26 * scale  # mouth-opening position
+def _person_pictogram(ax, cx, head_y, scale, color):
+    """Flat person glyph -- same style as the `_person_glyph` icons in `fig_team_laptop`:
+    a filled circle head above rounded-top shoulders (a wide capsule cut flat at the
+    frame bottom), no facial features at all. The capsule is drawn well below y=0 and
+    relies on axes clipping to give a flat bottom edge exactly at the frame edge.
+    Returns the point at mouth height (head centre) just past the right edge of the head,
+    where the sound arcs / wave should start."""
+    head_r = 0.9 * scale
+    ax.add_patch(Circle((cx, head_y), head_r, facecolor=color, edgecolor="none"))
+    shoulder_w = 2.7 * scale
+    shoulder_top = head_y - head_r * 0.7
+    ax.add_patch(FancyBboxPatch((cx - shoulder_w / 2, -1.2 * scale), shoulder_w, shoulder_top + 1.2 * scale,
+                                 boxstyle=f"round,pad=0,rounding_size={0.65 * scale}",
+                                 facecolor=color, edgecolor="none"))
+    return cx + head_r, head_y
+
+
+def _sound_arcs(ax, cx, cy, color):
+    """Three concentric short arcs (a speaker/volume icon) spanning +-35 degrees,
+    increasing radius, opening to the right. Returns the x just past the outer arc."""
+    radii = [0.30, 0.58, 0.86]
+    for i, r in enumerate(radii):
+        ax.add_patch(Arc((cx, cy), 2 * r, 2 * r, angle=0, theta1=-35, theta2=35,
+                          color=color, linewidth=4.5 + i * 0.5))
+    return cx + radii[-1]
 
 
 def fig_speaker_wave(out_dir) -> Path:
@@ -503,10 +496,12 @@ def fig_speaker_wave(out_dir) -> Path:
     fig, ax = plt.subplots(figsize=(16, 9))
     ax.set_xlim(0, 16); ax.set_ylim(0, 9); ax.axis("off")
 
-    mouth_x, mouth_y = _head_profile(ax, 2.6, 4.6, 1.8, GREY, neck_bottom=0.0)
+    head_x, mouth_y = _person_pictogram(ax, 2.4, 5.2, 1.6, GREY)
+    arc_x = _sound_arcs(ax, head_x + 0.5, mouth_y, ORANGE)
+    wave_start = arc_x + 0.4
 
-    x = np.linspace(mouth_x, 11.5, 500)
-    t = (x - mouth_x) / (11.5 - mouth_x)  # 0 -> 1 morph parameter
+    x = np.linspace(wave_start, 11.5, 500)
+    t = (x - wave_start) / (11.5 - wave_start)  # 0 -> 1 morph parameter
     amp = 1.1 * (1 - t) ** 1.3 + 0.15
     freq = 14 * (1 - t) ** 1.6 + 1.5
     jitter = (np.random.default_rng(4).uniform(-1, 1, size=x.size)) * 0.18 * (1 - t) ** 2
