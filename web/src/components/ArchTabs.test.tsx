@@ -43,6 +43,23 @@ test('ArrowRight moves selection to the next tab', () => {
   expect(onChange).toHaveBeenCalledWith('mlp')
 })
 
+test('ArrowRight moves DOM focus to the newly selected tab', () => {
+  render(<ArchTabs options={options} value="scratch_cnn" onChange={() => {}} ariaLabel="Architecture" />)
+  screen.getByRole('tab', { name: /CNN from scratch/i }).focus()
+  fireEvent.keyDown(screen.getByRole('tab', { name: /CNN from scratch/i }), { key: 'ArrowRight' })
+  expect(document.activeElement).toBe(screen.getByRole('tab', { name: /Fully connected/i }))
+})
+
+test('two ArchTabs instances on one page each have exactly one thumb', () => {
+  render(
+    <>
+      <ArchTabs options={options} value="scratch_cnn" onChange={() => {}} ariaLabel="First" />
+      <ArchTabs options={options} value="mlp" onChange={() => {}} ariaLabel="Second" />
+    </>,
+  )
+  expect(screen.getAllByTestId('arch-tab-thumb')).toHaveLength(2)
+})
+
 test('ArrowLeft wraps around to the previous (last) tab', () => {
   const onChange = vi.fn()
   render(<ArchTabs options={options} value="scratch_cnn" onChange={onChange} ariaLabel="Architecture" />)

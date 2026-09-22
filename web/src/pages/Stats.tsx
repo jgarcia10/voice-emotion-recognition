@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { useSearchParams } from 'react-router-dom'
 import { ArchTabs } from '../components/ArchTabs'
 import { ConfusionMatrix } from '../components/ConfusionMatrix'
 import { Counter } from '../components/Counter'
@@ -29,6 +30,15 @@ export default function Stats() {
   const [run, setRun] = useState<RunStats>()
   const [error, setError] = useState('')
 
+  // The comparison page links here with ?arch=&language=; snapshot them once on mount so they
+  // only steer the page's very first default pick, never a later manual switch.
+  const [searchParams] = useSearchParams()
+  const urlDefaultsRef = useRef<{ arch?: string; language?: string } | undefined>(undefined)
+  if (!urlDefaultsRef.current) {
+    urlDefaultsRef.current = { arch: searchParams.get('arch') ?? undefined, language: searchParams.get('language') ?? undefined }
+  }
+  const languageUrlConsumedRef = useRef(false)
+
   useEffect(() => { fetchIndex().then(setIndex).catch((e) => setError(e.message)) }, [])
 
   // Architectures present in the index, in first-seen order, each with the languages that have a run.
@@ -44,11 +54,15 @@ export default function Stats() {
     return order.map((a) => ({ value: a, label: ARCH_LABEL[a] ?? a, count: languagesByArch.get(a)!.length, languages: languagesByArch.get(a)! }))
   }, [index])
 
-  // Pick the initial architecture once the index loads: last persisted choice if it still exists, else the first.
+  // Pick the initial architecture once the index loads: the URL's ?arch= wins, then the last
+  // persisted choice if it still exists, else the first.
   useEffect(() => {
     if (arch || archOptions.length === 0) return
+    const fromUrl = urlDefaultsRef.current?.arch
     const stored = readStored(ARCH_KEY)
-    setArch(archOptions.find((o) => o.value === stored)?.value ?? archOptions[0].value)
+    setArch(archOptions.find((o) => o.value === fromUrl)?.value
+      ?? archOptions.find((o) => o.value === stored)?.value
+      ?? archOptions[0].value)
   }, [archOptions, arch])
 
   const languageOptions = useMemo(() => {
@@ -56,16 +70,26 @@ export default function Stats() {
     return current ? current.languages.map((l) => ({ value: l, label: LANG_LABEL[l] ?? l })) : []
   }, [archOptions, arch])
 
-  // Keep the language valid for the selected architecture; prefer the last persisted choice when it's available.
+  // Keep the language valid for the selected architecture. On the very first pick, the URL's
+  // ?language= wins; after that (e.g. switching architectures later) prefer the last persisted choice.
   useEffect(() => {
     if (languageOptions.length === 0) return
     if (language && languageOptions.some((o) => o.value === language)) return
+    const fromUrl = languageUrlConsumedRef.current ? undefined : urlDefaultsRef.current?.language
+    languageUrlConsumedRef.current = true
     const stored = readStored(LANG_KEY)
-    setLanguage(languageOptions.find((o) => o.value === stored)?.value ?? languageOptions[0].value)
+    setLanguage(languageOptions.find((o) => o.value === fromUrl)?.value
+      ?? languageOptions.find((o) => o.value === stored)?.value
+      ?? languageOptions[0].value)
   }, [languageOptions, language])
 
-  const id = arch && language ? `${arch}_${language}` : undefined
-  useEffect(() => { if (id) fetchRun(id).then(setRun).catch((e) => setError(e.message)) }, [id])
+  const id = useMemo(() => index?.runs.find((r) => r.arch === arch && r.language === language)?.id, [index, arch, language])
+  useEffect(() => {
+    if (!id) return
+    let ignore = false
+    fetchRun(id).then((r) => { if (!ignore) setRun(r) }).catch((e) => { if (!ignore) setError(e.message) })
+    return () => { ignore = true }
+  }, [id])
 
   const handleArchChange = (value: string) => { setArch(value); setLanguage(undefined); writeStored(ARCH_KEY, value) }
   const handleLanguageChange = (value: string) => { setLanguage(value); writeStored(LANG_KEY, value) }

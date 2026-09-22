@@ -47,3 +47,37 @@ test('selecting the mlp tab switches the language options to English and loads m
   expect(await screen.findByText('52.0%')).toBeInTheDocument()                 // UAR for mlp_en
   expect(screen.getByText('55.0%')).toBeInTheDocument()                        // accuracy
 })
+
+test('loads the run named by ?arch=&language= in the URL on first load', async () => {
+  render(<MemoryRouter initialEntries={['/stats?arch=mlp&language=en']}><Stats /></MemoryRouter>)
+  expect(await screen.findByText('52.0%')).toBeInTheDocument()                 // UAR for mlp_en
+  expect(screen.getByRole('tab', { name: /Fully connected/i })).toHaveAttribute('aria-selected', 'true')
+  expect(screen.getByRole('radio', { name: 'English' })).toHaveAttribute('aria-checked', 'true')
+})
+
+test('a stale run response does not clobber a later selection (stale-response guard)', async () => {
+  const { fetchRun } = await import('../lib/stats')
+  let first = true
+  let resolveMlp: (r: typeof MLP_RUN) => void = () => {}
+  let resolveScratchAgain: (r: typeof RUN) => void = () => {}
+  vi.mocked(fetchRun).mockImplementation((id: string) => {
+    if (first) { first = false; return Promise.resolve(id === 'mlp_en' ? MLP_RUN : RUN) }  // initial load
+    if (id === 'mlp_en') return new Promise((resolve) => { resolveMlp = resolve })          // 2nd switch, pending
+    return new Promise((resolve) => { resolveScratchAgain = resolve })                      // 3rd switch, pending
+  })
+
+  render(<MemoryRouter><Stats /></MemoryRouter>)
+  await screen.findByText('68.0%')                                            // initial scratch_cnn_es
+
+  fireEvent.click(screen.getByRole('tab', { name: /Fully connected/i }))      // switch 1: request mlp_en (stays pending)
+  await screen.findByRole('radio', { name: 'English' })
+  fireEvent.click(screen.getByRole('tab', { name: /CNN from scratch/i }))     // switch 2: request scratch_cnn_es again (stays pending)
+
+  // Resolve the later request (switch 2, scratch_cnn_es) before the earlier, now-stale one (switch 1, mlp_en).
+  resolveScratchAgain(RUN)
+  await screen.findByText('68.0%')
+  resolveMlp(MLP_RUN)
+
+  expect(screen.getByText('68.0%')).toBeInTheDocument()                       // still the later selection
+  expect(screen.queryByText('52.0%')).not.toBeInTheDocument()                 // the stale response was ignored
+})

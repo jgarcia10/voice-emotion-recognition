@@ -1,4 +1,5 @@
 import { motion, useReducedMotion } from 'framer-motion'
+import { useId, useRef } from 'react'
 import type { KeyboardEvent } from 'react'
 
 export type ArchTabOption = { value: string; label: string; count: number }
@@ -10,12 +11,15 @@ export function ArchTabs({ options, value, onChange, ariaLabel }: {
   ariaLabel: string
 }) {
   const reduceMotion = useReducedMotion()
+  const uid = useId()
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
 
   const move = (delta: number) => {
     const i = options.findIndex((o) => o.value === value)
     if (i === -1 || options.length === 0) return
-    const next = options[(i + delta + options.length) % options.length]
-    onChange(next.value)
+    const nextIndex = (i + delta + options.length) % options.length
+    onChange(options[nextIndex].value)
+    tabRefs.current[nextIndex]?.focus()
   }
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -25,13 +29,15 @@ export function ArchTabs({ options, value, onChange, ariaLabel }: {
 
   return (
     <div role="tablist" aria-label={ariaLabel} className="arch-tabs" onKeyDown={onKeyDown}>
-      {options.map((option) => {
+      {options.map((option, i) => {
         const selected = option.value === value
         return (
-          <button key={option.value} type="button" role="tab" aria-selected={selected} tabIndex={selected ? 0 : -1}
+          <button key={option.value} ref={(el) => { tabRefs.current[i] = el }}
+            type="button" role="tab" aria-selected={selected} tabIndex={selected ? 0 : -1}
             onClick={() => onChange(option.value)} className="arch-tab relative">
             {selected && (
-              <motion.div layoutId={reduceMotion ? undefined : 'arch-tab-thumb'} className="arch-tab-thumb"
+              <motion.div layoutId={reduceMotion ? undefined : `arch-tab-thumb-${uid}`} data-testid="arch-tab-thumb"
+                className="arch-tab-thumb"
                 transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 500, damping: 35 }} />
             )}
             <span className="relative">{option.label}</span>
