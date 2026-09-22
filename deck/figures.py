@@ -32,6 +32,30 @@ def best_cnn(index, language):
     return max((r for r in index["runs"] if r["language"] == language and r["arch"] in CNNS), key=lambda r: r["uar"])
 
 
+def _n_classes(stats_dir, run):
+    """Class count for a run's language: prefer index.json's own `n_classes`, else read the
+    per-run JSON's `classes` list (older stats files may not carry `n_classes`)."""
+    n = run.get("n_classes")
+    if n is not None:
+        return n
+    return len(json.loads((stats_dir / f"{run['id']}.json").read_text())["classes"])
+
+
+def _confusion_run(index):
+    """The CNN run to draw the confusion matrix for: English's best CNN if English has one,
+    otherwise the first language (in LANG_LABEL order) that has any CNN run at all."""
+    try:
+        return best_cnn(index, "en")
+    except ValueError:
+        pass
+    for lang in LANG_LABEL:
+        try:
+            return best_cnn(index, lang)
+        except ValueError:
+            continue
+    raise ValueError("no CNN run available")
+
+
 def _grouped(index, stats_dir, archs, path, title):
     langs = [l for l in LANG_LABEL if any(r["language"] == l for r in index["runs"])]
     fig, ax = plt.subplots(figsize=(11, 4.6))
@@ -44,17 +68,19 @@ def _grouped(index, stats_dir, archs, path, title):
             x = i - 0.4 + width * (k + 0.5)
             ax.bar(x, run["uar"], width * 0.92, color=ARCH_COLOR[arch], label=ARCH_LABEL[arch] if i == 0 else None)
             ax.text(x, run["uar"] + 0.012, f"{run['uar'] * 100:.0f}", ha="center", fontsize=8.5, color="#222222")
+    tick_labels = []
     for i, lang in enumerate(langs):
         any_run = next(r for r in index["runs"] if r["language"] == lang)
-        n = len(json.loads((stats_dir / f"{any_run['id']}.json").read_text())["classes"])
-        ax.hlines(1 / n, i - 0.42, i + 0.42, colors=GREY, linestyles="dashed", linewidth=1)
-        ax.text(i + 0.43, 1 / n, f" chance\n ({n} classes)", fontsize=7.5, color=GREY, va="center")
-    ax.set_xticks(range(len(langs)), [LANG_LABEL[l] for l in langs])
+        n = _n_classes(stats_dir, any_run)
+        ax.hlines(1 / n, i - 0.42, i + 0.42, colors=GREY, linestyles="dashed", linewidth=1,
+                  label="chance level" if i == 0 else None)
+        tick_labels.append(f"{LANG_LABEL[lang]}\n({n} classes)")
+    ax.set_xticks(range(len(langs)), tick_labels)
     ax.set_ylim(0, 1)
     ax.set_yticks([0, 0.25, 0.5, 0.75, 1], ["0", "25", "50", "75", "100"])
     ax.set_ylabel("Unweighted average recall (%)")
     ax.set_title(title, loc="left", fontsize=12, color="#222222")
-    ax.legend(frameon=False, ncols=len(archs), loc="upper center", bbox_to_anchor=(0.5, -0.1))
+    ax.legend(frameon=False, ncols=len(archs) + 1, loc="upper center", bbox_to_anchor=(0.5, -0.14))
     fig.savefig(path)
     plt.close(fig)
     return path
@@ -87,7 +113,7 @@ def make_results(stats_dir: Path, out_dir: Path) -> dict:
     return dict(
         cnn_results=_grouped(index, stats_dir, CNNS, out_dir / "fig_cnn_results.png", "Three CNNs, unseen speakers"),
         all_models=_grouped(index, stats_dir, list(ARCH_LABEL), out_dir / "fig_all_models.png", "All model families"),
-        confusion=_confusion(stats_dir, best_cnn(index, "en")["id"], out_dir / "fig_confusion.png"),
+        confusion=_confusion(stats_dir, _confusion_run(index)["id"], out_dir / "fig_confusion.png"),
     )
 
 
@@ -132,7 +158,7 @@ def make_egg(stats_dir: Path, out_dir: Path) -> Path:
         for key, color, label, off in (("speech", GREY, "speech", 2.4), ("egg", RED, "measured laryngogram (EGG)", 0), ("flow", BLUE, "estimated glottal flow", -2.4)):
             v = np.asarray(ex[key]); v = v / (np.max(np.abs(v)) or 1)
             ax.plot(ms, v + off, color=color, linewidth=1.5 if key != "speech" else 0.9)
-            ax.text(ms[-1], off + 0.75, label, ha="right", fontsize=9, color=color)
+            ax.text(0, off + 1.1, label, ha="left", fontsize=9, color=color)
         ax.set_xlabel("ms")
     else:
         ax.text(0.5, 0.5, "EGG validation not run", ha="center", va="center", color=GREY, transform=ax.transAxes)
