@@ -62,7 +62,7 @@ def cross_lingual(arch: str) -> dict:
     from ser.train import predict
 
     manifest = load_manifest()
-    langs = [l for l in LANGUAGES if (RUNS_DIR / f"{arch}_{l}").exists()]
+    langs = [l for l in LANGUAGES if (RUNS_DIR / f"{arch}_{l}" / "card.json").exists()]
     matrix = []
     for src in langs:
         model, card = load_run(RUNS_DIR / f"{arch}_{src}")
@@ -87,7 +87,7 @@ if __name__ == "__main__":
         s = run_stats(run_dir)
         (STATS_DIR / f"{s['id']}.json").write_text(json.dumps(s))
         runs.append({k: s[k] for k in ("id", "arch", "language", "protocol", "speaker_independent", "params", "size_mb", "latency_ms")}
-                    | s["metrics"])
+                    | {"n_classes": len(s["classes"])} | s["metrics"])
         print(f"{s['id']:28s} acc {s['metrics']['accuracy']:.3f}  UAR {s['metrics']['uar']:.3f}")
     index = dict(generated=datetime.now(timezone.utc).isoformat(), labels=LABELS, runs=runs,
                  cross_lingual={a: cross_lingual(a) for a in ARCHS})

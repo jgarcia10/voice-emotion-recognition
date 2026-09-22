@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { CartesianGrid, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from 'recharts'
 import { Glass } from '../components/Glass'
 import { ARCH_LABEL, LANG_LABEL } from '../lib/api'
-import { fetchIndex, pct, type StatsIndex } from '../lib/stats'
+import { chance, fetchIndex, pct, type StatsIndex } from '../lib/stats'
 
 const ARCH_COLOR: Record<string, string> = { scratch_cnn: '#7c8cff', resnet_ft: '#22d3ee', dilated_cnn: '#f472b6', fusion_cnn: '#a855f7', mlp: '#fbbf24', mlp_ovr: '#84cc16' }
 const shade = (v: number) => ({ background: `rgba(124,140,255,${0.06 + v * 0.85})`, color: v > 0.55 ? '#0b1020' : 'var(--text)' })
@@ -19,6 +19,7 @@ export default function Compare() {
   if (!index) return <Glass><p>Loading comparison…</p></Glass>
 
   const cell = (a: string, l: string) => index.runs.find((r) => r.arch === a && r.language === l)
+  const classCount = (l: string) => index.runs.find((r) => r.language === l)?.n_classes
   const weak = langs.filter((l) => index.runs.some((r) => r.language === l && !r.speaker_independent))
   const cross = index.cross_lingual[arch]
 
@@ -31,7 +32,11 @@ export default function Compare() {
         </p>
         <div className="overflow-x-auto">
           <table aria-label="UAR by architecture and language" className="w-full border-separate border-spacing-1 text-sm">
-            <thead><tr><th />{langs.map((l) => <th key={l} scope="col" className="font-medium">{LANG_LABEL[l]}</th>)}</tr></thead>
+            <thead><tr><th />{langs.map((l) => { const n = classCount(l); return (
+              <th key={l} scope="col" className="font-medium">
+                {LANG_LABEL[l]}
+                {n != null && <div className="mt-0.5 font-normal text-[var(--muted)]">{n} classes · chance {pct(chance(n))}</div>}
+              </th>) })}</tr></thead>
             <tbody>{archs.map((a) => (
               <tr key={a}><th scope="row" className="whitespace-nowrap pr-3 text-right font-medium">{ARCH_LABEL[a] ?? a}</th>
                 {langs.map((l) => { const r = cell(a, l); return (

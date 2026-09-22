@@ -11,6 +11,7 @@ test('grid shows UAR per architecture and language, with missing runs dashed', a
   expect(within(grid).getByText('68.0%')).toBeInTheDocument()
   expect(within(grid).getByText('52.0%')).toBeInTheDocument()
   expect(within(grid).getAllByText('–').length).toBeGreaterThan(0)
+  expect(within(grid).getByText('3 classes · chance 33.3%')).toBeInTheDocument()
 })
 
 test('flags the non speaker-independent language', async () => {

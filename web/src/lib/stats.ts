@@ -1,5 +1,6 @@
 export type RunSummary = {
   id: string; arch: string; language: string; protocol: 'holdout' | 'cv5'; speaker_independent: boolean
+  n_classes: number
   accuracy: number; uar: number; macro_f1: number; params: number; size_mb: number; latency_ms: number
 }
 export type RunStats = {

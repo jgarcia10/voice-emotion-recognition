@@ -31,3 +31,10 @@ def test_run_stats_metrics(tmp_path):
     assert [c["label"] for c in s["per_class"]] == ["anger", "sadness", "neutral"]
     assert s["params"] > 0 and s["latency_ms"] > 0 and s["size_mb"] > 0
     json.dumps(s)                       # must be JSON-serialisable
+
+
+def test_cross_lingual_skips_run_dir_without_card_json(tmp_path, monkeypatch):
+    monkeypatch.setattr(evaluate, "RUNS_DIR", tmp_path)
+    (tmp_path / "mlp_de").mkdir()       # in-progress run: dir exists, card.json not written yet
+    result = evaluate.cross_lingual("mlp")
+    assert result == {"languages": [], "uar": []}

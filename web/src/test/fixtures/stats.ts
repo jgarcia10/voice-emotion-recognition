@@ -17,8 +17,8 @@ export const RUN: RunStats = {
 export const INDEX: StatsIndex = {
   generated: '2026-09-23T10:00:00Z', labels: ['anger', 'disgust', 'fear', 'happiness', 'sadness', 'surprise', 'neutral'],
   runs: [
-    { id: 'scratch_cnn_es', arch: 'scratch_cnn', language: 'es', protocol: 'cv5', speaker_independent: false, accuracy: 0.7, uar: 0.68, macro_f1: 0.67, params: 1200000, size_mb: 4.8, latency_ms: 9.5 },
-    { id: 'mlp_en', arch: 'mlp', language: 'en', protocol: 'holdout', speaker_independent: true, accuracy: 0.55, uar: 0.52, macro_f1: 0.5, params: 60000, size_mb: 0.3, latency_ms: 0.4 },
+    { id: 'scratch_cnn_es', arch: 'scratch_cnn', language: 'es', protocol: 'cv5', speaker_independent: false, n_classes: 3, accuracy: 0.7, uar: 0.68, macro_f1: 0.67, params: 1200000, size_mb: 4.8, latency_ms: 9.5 },
+    { id: 'mlp_en', arch: 'mlp', language: 'en', protocol: 'holdout', speaker_independent: true, n_classes: 7, accuracy: 0.55, uar: 0.52, macro_f1: 0.5, params: 60000, size_mb: 0.3, latency_ms: 0.4 },
   ],
   cross_lingual: { scratch_cnn: { languages: ['en', 'es'], uar: [[0.6, 0.3], [null, 0.68]] } },
 }
