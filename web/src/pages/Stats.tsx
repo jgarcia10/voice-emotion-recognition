@@ -1,47 +1,114 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { ArchTabs } from '../components/ArchTabs'
 import { ConfusionMatrix } from '../components/ConfusionMatrix'
+import { Counter } from '../components/Counter'
 import { Glass } from '../components/Glass'
 import { Metric } from '../components/Metric'
+import { Segmented } from '../components/Segmented'
 import { ARCH_LABEL, LANG_LABEL } from '../lib/labels'
 import { emotionColor, emotionLabel } from '../lib/emotions'
 import { chance, fetchIndex, fetchRun, pct, type RunStats, type StatsIndex } from '../lib/stats'
 
 const tooltip = { contentStyle: { background: '#0b1020', border: '1px solid rgba(255,255,255,.15)', borderRadius: 12 } }
 
+const ARCH_KEY = 'ser.stats.arch'
+const LANG_KEY = 'ser.stats.language'
+
+function readStored(key: string): string | undefined {
+  try { return localStorage.getItem(key) ?? undefined } catch { return undefined }
+}
+function writeStored(key: string, value: string) {
+  try { localStorage.setItem(key, value) } catch { /* storage unavailable, ignore */ }
+}
+
 export default function Stats() {
   const [index, setIndex] = useState<StatsIndex>()
-  const [id, setId] = useState<string>()
+  const [arch, setArch] = useState<string>()
+  const [language, setLanguage] = useState<string>()
   const [run, setRun] = useState<RunStats>()
   const [error, setError] = useState('')
 
-  useEffect(() => { fetchIndex().then((i) => { setIndex(i); setId(i.runs[0]?.id) }).catch((e) => setError(e.message)) }, [])
+  useEffect(() => { fetchIndex().then(setIndex).catch((e) => setError(e.message)) }, [])
+
+  // Architectures present in the index, in first-seen order, each with the languages that have a run.
+  const archOptions = useMemo(() => {
+    if (!index) return []
+    const order: string[] = []
+    const languagesByArch = new Map<string, string[]>()
+    for (const r of index.runs) {
+      if (!languagesByArch.has(r.arch)) { languagesByArch.set(r.arch, []); order.push(r.arch) }
+      const languages = languagesByArch.get(r.arch)!
+      if (!languages.includes(r.language)) languages.push(r.language)
+    }
+    return order.map((a) => ({ value: a, label: ARCH_LABEL[a] ?? a, count: languagesByArch.get(a)!.length, languages: languagesByArch.get(a)! }))
+  }, [index])
+
+  // Pick the initial architecture once the index loads: last persisted choice if it still exists, else the first.
+  useEffect(() => {
+    if (arch || archOptions.length === 0) return
+    const stored = readStored(ARCH_KEY)
+    setArch(archOptions.find((o) => o.value === stored)?.value ?? archOptions[0].value)
+  }, [archOptions, arch])
+
+  const languageOptions = useMemo(() => {
+    const current = archOptions.find((o) => o.value === arch)
+    return current ? current.languages.map((l) => ({ value: l, label: LANG_LABEL[l] ?? l })) : []
+  }, [archOptions, arch])
+
+  // Keep the language valid for the selected architecture; prefer the last persisted choice when it's available.
+  useEffect(() => {
+    if (languageOptions.length === 0) return
+    if (language && languageOptions.some((o) => o.value === language)) return
+    const stored = readStored(LANG_KEY)
+    setLanguage(languageOptions.find((o) => o.value === stored)?.value ?? languageOptions[0].value)
+  }, [languageOptions, language])
+
+  const id = arch && language ? `${arch}_${language}` : undefined
   useEffect(() => { if (id) fetchRun(id).then(setRun).catch((e) => setError(e.message)) }, [id])
+
+  const handleArchChange = (value: string) => { setArch(value); setLanguage(undefined); writeStored(ARCH_KEY, value) }
+  const handleLanguageChange = (value: string) => { setLanguage(value); writeStored(LANG_KEY, value) }
 
   if (error) return <Glass><p role="alert">{error}</p></Glass>
   if (!index || !run) return <Glass><p>Loading model statistics…</p></Glass>
 
   const history = run.history.epoch.map((e, i) => ({ epoch: e, train: run.history.train_loss[i], val: run.history.val_loss[i], uar: run.history.val_uar[i] }))
+  const protocolSentence = run.protocol === 'cv5' ? 'Evaluated with 5-fold leave-speakers-out cross-validation (few speakers).' : 'Evaluated on held-out test speakers.'
+  const chancePct = pct(chance(run.classes.length))
+
   return (
     <div className="grid gap-5">
       <Glass>
         <h1 className="m-0 text-2xl font-bold">Model statistics</h1>
-        <label className="mt-3 block text-sm">Model{' '}
-          <select value={id} onChange={(e) => setId(e.target.value)} className="rounded-lg border border-white/15 bg-black/30 px-3 py-1.5">
-            {index.runs.map((r) => <option key={r.id} value={r.id}>{ARCH_LABEL[r.arch] ?? r.arch} — {LANG_LABEL[r.language]}</option>)}
-          </select></label>
-        <p className="mb-0 mt-3 text-xs text-[var(--muted)]">
-          {run.protocol === 'cv5' ? 'Evaluated with 5-fold leave-speakers-out cross-validation (few speakers).' : 'Evaluated on held-out test speakers.'}
-          {' '}{run.classes.length} classes · {run.n_train} training clips · {run.n_test} test predictions.
+
+        <div className="mt-4">
+          <ArchTabs options={archOptions} value={arch ?? ''} onChange={handleArchChange} ariaLabel="Architecture" />
+        </div>
+        <div className="mt-3">
+          <Segmented options={languageOptions} value={language ?? ''} onChange={handleLanguageChange} ariaLabel="Language" />
+        </div>
+
+        <div className="mt-6 flex flex-wrap items-end gap-6">
+          <div>
+            <Counter value={run.metrics.uar} format={pct} className="display block text-[56px] font-bold leading-none tabular-nums" />
+            <div className="mt-1 text-xs text-[var(--muted)]">{`chance ${chancePct}`}</div>
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <Metric label="Accuracy" value={pct(run.metrics.accuracy)} />
+            <Metric label="Macro F1" value={pct(run.metrics.macro_f1)} />
+            <Metric label="Chance level" value={chancePct} />
+          </div>
+        </div>
+
+        <p className="mb-0 mt-4 text-xs text-[var(--muted)]">
+          {run.classes.length} classes · {protocolSentence} · {run.n_train} training clips · {run.n_test} test predictions.
         </p>
         {!run.speaker_independent && <p className="mb-0 mt-2 rounded-xl border border-amber-300/30 bg-amber-300/10 p-3 text-xs text-amber-100">
           This corpus does not identify its speakers, so speaker independence is not guaranteed and these scores may be optimistic.</p>}
       </Glass>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-        <Metric label="Unweighted recall (UAR)" value={pct(run.metrics.uar)} hint={`chance ${pct(chance(run.classes.length))}`} />
-        <Metric label="Accuracy" value={pct(run.metrics.accuracy)} />
-        <Metric label="Macro F1" value={pct(run.metrics.macro_f1)} />
+      <div className="grid max-w-md grid-cols-2 gap-3">
         <Metric label="Parameters" value={run.params >= 1e6 ? `${(run.params / 1e6).toFixed(2)} M` : `${(run.params / 1e3).toFixed(0)} k`} hint={`${run.size_mb} MB`} />
         <Metric label="CPU latency" value={`${run.latency_ms} ms`} hint="one clip, model only" />
       </div>

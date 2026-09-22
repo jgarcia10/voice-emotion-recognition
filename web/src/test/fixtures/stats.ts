@@ -14,6 +14,32 @@ export const RUN: RunStats = {
   history: { epoch: [1, 2], train_loss: [1.1, 0.8], val_loss: [1.0, 0.9], val_uar: [0.4, 0.6] },
 }
 
+export const MLP_RUN: RunStats = {
+  id: 'mlp_en', arch: 'mlp', language: 'en', classes: ['anger', 'disgust', 'fear', 'happiness', 'sadness', 'surprise', 'neutral'],
+  protocol: 'holdout', speaker_independent: true, n_train: 500, n_test: 150, train_seconds: 40,
+  metrics: { accuracy: 0.55, uar: 0.52, macro_f1: 0.5 },
+  per_class: [
+    { label: 'anger', precision: 0.5, recall: 0.5, f1: 0.5, support: 20 },
+    { label: 'disgust', precision: 0.5, recall: 0.5, f1: 0.5, support: 20 },
+    { label: 'fear', precision: 0.5, recall: 0.5, f1: 0.5, support: 20 },
+    { label: 'happiness', precision: 0.5, recall: 0.5, f1: 0.5, support: 20 },
+    { label: 'sadness', precision: 0.5, recall: 0.5, f1: 0.5, support: 20 },
+    { label: 'surprise', precision: 0.5, recall: 0.5, f1: 0.5, support: 20 },
+    { label: 'neutral', precision: 0.55, recall: 0.55, f1: 0.55, support: 30 },
+  ],
+  confusion: [
+    [10, 2, 1, 1, 2, 2, 2],
+    [2, 10, 1, 2, 2, 1, 2],
+    [1, 1, 10, 2, 2, 2, 2],
+    [2, 2, 2, 10, 1, 1, 2],
+    [2, 2, 2, 1, 10, 1, 2],
+    [2, 1, 2, 2, 1, 10, 2],
+    [3, 3, 3, 3, 3, 3, 12],
+  ],
+  params: 60000, size_mb: 0.3, latency_ms: 0.4,
+  history: { epoch: [1, 2], train_loss: [1.8, 1.4], val_loss: [1.9, 1.5], val_uar: [0.3, 0.52] },
+}
+
 export const INDEX: StatsIndex = {
   generated: '2026-09-23T10:00:00Z', labels: ['anger', 'disgust', 'fear', 'happiness', 'sadness', 'surprise', 'neutral'],
   runs: [

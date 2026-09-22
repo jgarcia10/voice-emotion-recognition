@@ -52,6 +52,26 @@ h1, h2, h3, .display { font-family: var(--font-display); letter-spacing: -0.01em
   background: rgba(255, 255, 255, 0.16); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.18) inset;
 }
 
+.arch-tabs {
+  display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px;
+  scrollbar-width: thin;
+}
+.arch-tab {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 14px; border-radius: 14px; border: 1px solid transparent;
+  color: var(--muted); font-size: 0.875rem; font-weight: 500; white-space: nowrap;
+  transition: color 0.2s;
+}
+.arch-tab[aria-selected='true'] { color: var(--text); }
+.arch-tab-thumb {
+  position: absolute; inset: 0; border-radius: 14px; z-index: -1;
+  background: rgba(124, 140, 255, 0.18); border: 1px solid rgba(124, 140, 255, 0.35);
+}
+.arch-tab-count {
+  display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px;
+  border-radius: 9999px; background: rgba(255, 255, 255, 0.1); font-size: 0.6875rem; font-weight: 600;
+}
+
 .card-toggle {
   border-radius: 18px; padding: 14px 16px; border: 1px solid var(--glass-border);
   background: rgba(255, 255, 255, 0.05); transition: border-color 0.2s, background 0.2s;
