@@ -6,6 +6,7 @@ Garcia_EmPRISE_Talk_vFinal.pptx
 /runs/
 *.pt
 *.ckpt
+!api/weights/**/*.pt
 
 # python
 __pycache__/
