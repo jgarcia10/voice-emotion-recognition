@@ -168,6 +168,6 @@
   "n_train": 332,
   "n_val": 96,
   "n_test": 535,
-  "train_seconds": 9.5,
+  "train_seconds": 3.6,
   "speaker_independent": true
 }

@@ -1,0 +1,22 @@
+{
+  "id": "scratch_cnn_en",
+  "arch": "scratch_cnn",
+  "language": "en",
+  "classes": [
+    "anger",
+    "disgust",
+    "fear",
+    "happiness",
+    "sadness",
+    "surprise",
+    "neutral"
+  ],
+  "input_kind": "mel",
+  "scaler": {},
+  "protocol": "holdout",
+  "n_train": 6154,
+  "n_val": 1268,
+  "n_test": 1268,
+  "train_seconds": 176.4,
+  "speaker_independent": true
+}

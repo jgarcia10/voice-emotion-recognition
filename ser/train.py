@@ -1,6 +1,7 @@
 import argparse
 import copy
 import json
+import os
 import time
 
 import numpy as np
@@ -20,6 +21,22 @@ DEFAULT_EPOCHS = {"scratch_cnn": 40, "dilated_cnn": 40, "resnet_ft": 15, "mlp": 
 PATIENCE = 8
 
 
+def default_device() -> str:
+    """CUDA when available, else CPU; SER_DEVICE=cpu|cuda forces one."""
+    forced = os.environ.get("SER_DEVICE")
+    if forced:
+        return forced
+    return "cuda" if torch.cuda.is_available() else "cpu"
+
+
+def _worker_init(worker_id):
+    """Give each loader worker its own (deterministic) augmentation stream."""
+    ds = torch.utils.data.get_worker_info().dataset
+    mel = ds if isinstance(ds, MelDataset) else getattr(ds, "mel", None)
+    if mel is not None:
+        mel.rng = np.random.default_rng(SEED + worker_id)
+
+
 def _dataset(arch, df, classes, scaler, augment):
     kind = INPUT_KIND[arch]
     if kind == "mel":
@@ -30,11 +47,11 @@ def _dataset(arch, df, classes, scaler, augment):
     return FeatDataset(df, classes, mean, std)
 
 
-def _loss_fn(arch, train_labels, n_classes):
+def _loss_fn(arch, train_labels, n_classes, device="cpu"):
     counts = np.bincount(train_labels, minlength=n_classes).astype(np.float32)
-    weights = torch.tensor(counts.sum() / (n_classes * np.maximum(counts, 1)))
+    weights = torch.tensor(counts.sum() / (n_classes * np.maximum(counts, 1))).to(device)
     if arch == "mlp_ovr":
-        pos = torch.tensor((counts.sum() - counts) / np.maximum(counts, 1))
+        pos = torch.tensor((counts.sum() - counts) / np.maximum(counts, 1)).to(device)
         bce = nn.BCEWithLogitsLoss(pos_weight=pos)
         return lambda logits, y: bce(logits, nn.functional.one_hot(y, n_classes).float())
     return nn.CrossEntropyLoss(weight=weights, label_smoothing=0.05)
@@ -54,7 +71,8 @@ def _to_device(x, device):
     return x.to(device)
 
 
-def predict(model, arch, df, classes, scaler, device="cpu"):
+def predict(model, arch, df, classes, scaler, device=None):
+    device = device or next(model.parameters()).device
     loader = DataLoader(_dataset(arch, df, classes, scaler, augment=False), batch_size=64)
     model.eval()
     ys, ps = [], []
@@ -66,7 +84,8 @@ def predict(model, arch, df, classes, scaler, device="cpu"):
     return np.concatenate(ys), np.concatenate(ps)
 
 
-def fit(arch, train_df, val_df, classes, epochs, device="cpu"):
+def fit(arch, train_df, val_df, classes, epochs, device=None):
+    device = device or default_device()
     torch.manual_seed(SEED)
     scaler = {}
     if INPUT_KIND[arch] != "mel":
@@ -78,10 +97,13 @@ def fit(arch, train_df, val_df, classes, epochs, device="cpu"):
     lang_freq = train_df["language"].map(train_df["language"].value_counts()).to_numpy()
     sampler = WeightedRandomSampler(1.0 / lang_freq, num_samples=len(train_ds), replacement=True,
                                     generator=torch.Generator().manual_seed(SEED))
-    loader = DataLoader(train_ds, batch_size=32, sampler=sampler, drop_last=len(train_ds) > 32)
+    workers = 4 if (device != "cpu" and INPUT_KIND[arch] != "feat") else 0
+    loader = DataLoader(train_ds, batch_size=32, sampler=sampler, drop_last=len(train_ds) > 32,
+                        num_workers=workers, persistent_workers=workers > 0,
+                        worker_init_fn=_worker_init if workers else None)
 
     model = build_model(arch, len(classes)).to(device)
-    loss_fn = _loss_fn(arch, np.asarray(train_ds.y), len(classes))
+    loss_fn = _loss_fn(arch, np.asarray(train_ds.y), len(classes), device)
     params = [p for p in model.parameters() if p.requires_grad]
     opt = torch.optim.AdamW(params, lr=1e-3, weight_decay=1e-2)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=epochs)
@@ -117,7 +139,8 @@ def fit(arch, train_df, val_df, classes, epochs, device="cpu"):
     return model, history, scaler
 
 
-def train_run(arch: str, language: str, epochs: int | None = None, device: str = "cpu"):
+def train_run(arch: str, language: str, epochs: int | None = None, device: str | None = None):
+    device = device or default_device()
     epochs = epochs or DEFAULT_EPOCHS[arch]
     df = select(load_manifest(), language)
     classes = classes_for(df)
@@ -148,7 +171,7 @@ def train_run(arch: str, language: str, epochs: int | None = None, device: str =
         y_true, probs = predict(model, arch, test_df, classes, scaler, device=device)
 
     model.cpu()  # exported weights must load on CPU-only machines
-    torch.save(model.state_dict(), out / "model.pt")
+    torch.save(model.cpu().state_dict(), out / "model.pt")
     np.savez(out / "test_predictions.npz", y_true=y_true, probs=probs)
     (out / "history.json").write_text(json.dumps(history))
     (out / "card.json").write_text(json.dumps(dict(
@@ -166,6 +189,6 @@ if __name__ == "__main__":
     ap.add_argument("--arch", required=True, choices=ARCHS)
     ap.add_argument("--language", required=True)
     ap.add_argument("--epochs", type=int)
-    ap.add_argument("--device", default="cpu")
+    ap.add_argument("--device", default=None, help="cpu or cuda; default: cuda if available")
     args = ap.parse_args()
     print(train_run(args.arch, args.language, args.epochs, args.device))

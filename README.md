@@ -29,7 +29,7 @@ python -m ser.data.download
 python -m ser.data.manifest
 python -m ser.data.cache
 
-# Train and evaluate all runs
+# Train and evaluate all runs (CPU by default; DEVICE=cuda after installing a CUDA torch build)
 scripts/run_all.sh
 
 # Validate the estimated laryngogram against EmoDB's measured EGG channel
@@ -41,6 +41,20 @@ uvicorn api.main:app --port 8000
 # Run the web app
 cd web && npm ci && npm run dev
 ```
+
+### GPU training
+
+`ser.train` picks CUDA automatically when `torch.cuda.is_available()` and falls back to CPU;
+`--device` (or `DEVICE=cuda scripts/run_all.sh`, or the `SER_DEVICE` environment variable)
+forces one. The CPU wheels from the quick start never see the GPU, so for GPU training
+install a CUDA build that matches the driver instead, e.g. for a CUDA 12.4 driver:
+
+```bash
+uv pip install --extra-index-url https://download.pytorch.org/whl/cu124 \
+  --index-strategy unsafe-best-match "torch==2.6.0" "torchvision==0.21.0"
+```
+
+Exported weights are always saved on CPU, so the API image stays CPU-only.
 
 ### Tests
 
@@ -56,16 +70,26 @@ See `docs/` for more: `docs/datasets.md` (corpora, licences, verified counts),
 
 ## Models
 
-Unweighted average recall (UAR) per architecture and language, from the runs completed so
-far (`web/public/stats/index.json`). The convolutional runs (`scratch_cnn` for English, and
-the ResNet/dilated/fusion CNN architectures) are still being trained on GPU and will be
-added as they finish.
+Unweighted average recall (UAR) per architecture and language, from the completed runs
+(`web/public/stats/index.json`, 30 runs, all six architectures × five language settings).
+The MLPs train on CPU in seconds; the CNN runs were trained on an RTX 4090 (see
+"GPU training" below).
 
 | Architecture | German | English | Spanish | Portuguese | Multilingual |
 |---|---|---|---|---|---|
-| `mlp` (handcrafted features) | 62.2% | 52.8% | 36.7% | 59.3% | 49.3% |
-| `mlp_ovr` (one-vs-rest heads) | 64.5% | 53.4% | 45.2% | 59.6% | 48.2% |
-| `scratch_cnn` (log-mel spectrogram) | 60.1% | — | — | — | — |
+| `mlp` (handcrafted features) | 61.7% | 53.3% | 40.7% | 57.0% | 49.0% |
+| `mlp_ovr` (one-vs-rest heads) | 66.1% | 54.2% | 43.8% | 58.5% | 47.6% |
+| `scratch_cnn` (log-mel spectrogram) | 65.7% | 57.7% | 35.5% | 55.7% | 56.4% |
+| `dilated_cnn` (time-dilated log-mel CNN) | 57.8% | 59.1% | 28.2% | 54.9% | 53.1% |
+| `fusion_cnn` (log-mel CNN + handcrafted features) | **66.9%** | **62.0%** | **44.3%** | **60.0%** | 54.3% |
+| `resnet_ft` (frozen ImageNet ResNet-18, trained head) | 48.1% | 43.4% | 29.5% | 59.4% | 39.9% |
+
+Chance level is 14.3% for the 7-class settings, 16.7% for Spanish (6 classes) and 25% for
+Portuguese (4 classes). The two-branch fusion CNN is the best model in every single-language
+setting; the spectrogram CNNs beat the feature MLPs on English and multilingual data, where
+there are thousands of clips, while the handcrafted-feature MLPs hold up better on the small
+Spanish corpus. The frozen ImageNet ResNet-18 head is the weakest family on every language
+except Portuguese.
 
 Notes: German, Spanish and Portuguese headline numbers come from 5-fold
 speaker-grouped cross-validation (12 or fewer speakers); English and multilingual use a

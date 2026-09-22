@@ -1,5 +1,177 @@
 [
   {
+    "id": "dilated_cnn_de",
+    "arch": "dilated_cnn",
+    "language": "de",
+    "classes": [
+      "anger",
+      "disgust",
+      "fear",
+      "happiness",
+      "sadness",
+      "neutral",
+      "boredom"
+    ],
+    "input_kind": "mel",
+    "speaker_independent": true,
+    "uar": 0.5781819067777098,
+    "accuracy": 0.5532710280373832
+  },
+  {
+    "id": "dilated_cnn_en",
+    "arch": "dilated_cnn",
+    "language": "en",
+    "classes": [
+      "anger",
+      "disgust",
+      "fear",
+      "happiness",
+      "sadness",
+      "surprise",
+      "neutral"
+    ],
+    "input_kind": "mel",
+    "speaker_independent": true,
+    "uar": 0.5905204619530046,
+    "accuracy": 0.5520504731861199
+  },
+  {
+    "id": "dilated_cnn_es",
+    "arch": "dilated_cnn",
+    "language": "es",
+    "classes": [
+      "anger",
+      "disgust",
+      "fear",
+      "happiness",
+      "sadness",
+      "neutral"
+    ],
+    "input_kind": "mel",
+    "speaker_independent": false,
+    "uar": 0.28178408499433577,
+    "accuracy": 0.28111401218450827
+  },
+  {
+    "id": "dilated_cnn_multi",
+    "arch": "dilated_cnn",
+    "language": "multi",
+    "classes": [
+      "anger",
+      "disgust",
+      "fear",
+      "happiness",
+      "sadness",
+      "surprise",
+      "neutral"
+    ],
+    "input_kind": "mel",
+    "speaker_independent": false,
+    "uar": 0.530702893908595,
+    "accuracy": 0.4944119212346993
+  },
+  {
+    "id": "dilated_cnn_pt",
+    "arch": "dilated_cnn",
+    "language": "pt",
+    "classes": [
+      "anger",
+      "happiness",
+      "sadness",
+      "neutral"
+    ],
+    "input_kind": "mel",
+    "speaker_independent": true,
+    "uar": 0.5489025983267426,
+    "accuracy": 0.5543766578249337
+  },
+  {
+    "id": "fusion_cnn_de",
+    "arch": "fusion_cnn",
+    "language": "de",
+    "classes": [
+      "anger",
+      "disgust",
+      "fear",
+      "happiness",
+      "sadness",
+      "neutral",
+      "boredom"
+    ],
+    "input_kind": "both",
+    "speaker_independent": true,
+    "uar": 0.6689291016695105,
+    "accuracy": 0.6598130841121496
+  },
+  {
+    "id": "fusion_cnn_en",
+    "arch": "fusion_cnn",
+    "language": "en",
+    "classes": [
+      "anger",
+      "disgust",
+      "fear",
+      "happiness",
+      "sadness",
+      "surprise",
+      "neutral"
+    ],
+    "input_kind": "both",
+    "speaker_independent": true,
+    "uar": 0.6202121353854119,
+    "accuracy": 0.5875394321766562
+  },
+  {
+    "id": "fusion_cnn_es",
+    "arch": "fusion_cnn",
+    "language": "es",
+    "classes": [
+      "anger",
+      "disgust",
+      "fear",
+      "happiness",
+      "sadness",
+      "neutral"
+    ],
+    "input_kind": "both",
+    "speaker_independent": false,
+    "uar": 0.44309559757815126,
+    "accuracy": 0.44299390774586594
+  },
+  {
+    "id": "fusion_cnn_multi",
+    "arch": "fusion_cnn",
+    "language": "multi",
+    "classes": [
+      "anger",
+      "disgust",
+      "fear",
+      "happiness",
+      "sadness",
+      "surprise",
+      "neutral"
+    ],
+    "input_kind": "both",
+    "speaker_independent": false,
+    "uar": 0.542803940659155,
+    "accuracy": 0.48642895156998406
+  },
+  {
+    "id": "fusion_cnn_pt",
+    "arch": "fusion_cnn",
+    "language": "pt",
+    "classes": [
+      "anger",
+      "happiness",
+      "sadness",
+      "neutral"
+    ],
+    "input_kind": "both",
+    "speaker_independent": true,
+    "uar": 0.5995311118114078,
+    "accuracy": 0.6047745358090185
+  },
+  {
     "id": "mlp_de",
     "arch": "mlp",
     "language": "de",
@@ -13,9 +185,9 @@
       "boredom"
     ],
     "input_kind": "feat",
-    "uar": 0.6217486634990635,
-    "accuracy": 0.6280373831775701,
-    "speaker_independent": true
+    "speaker_independent": true,
+    "uar": 0.6165234952252769,
+    "accuracy": 0.6280373831775701
   },
   {
     "id": "mlp_en",
@@ -31,9 +203,9 @@
       "neutral"
     ],
     "input_kind": "feat",
-    "uar": 0.5279763375575088,
-    "accuracy": 0.5134069400630915,
-    "speaker_independent": true
+    "speaker_independent": true,
+    "uar": 0.5329491569298833,
+    "accuracy": 0.5031545741324921
   },
   {
     "id": "mlp_es",
@@ -48,9 +220,9 @@
       "neutral"
     ],
     "input_kind": "feat",
-    "uar": 0.3673873752334589,
-    "accuracy": 0.3672758920800696,
-    "speaker_independent": false
+    "speaker_independent": false,
+    "uar": 0.40661391835828664,
+    "accuracy": 0.40644038294168844
   },
   {
     "id": "mlp_multi",
@@ -66,9 +238,9 @@
       "neutral"
     ],
     "input_kind": "feat",
-    "uar": 0.49342890693521163,
-    "accuracy": 0.4342735497605109,
-    "speaker_independent": false
+    "speaker_independent": false,
+    "uar": 0.49048284654198804,
+    "accuracy": 0.4252261841405003
   },
   {
     "id": "mlp_ovr_de",
@@ -84,9 +256,9 @@
       "boredom"
     ],
     "input_kind": "feat",
-    "uar": 0.6446690918607599,
-    "accuracy": 0.6523364485981309,
-    "speaker_independent": true
+    "speaker_independent": true,
+    "uar": 0.6614356628826529,
+    "accuracy": 0.6654205607476635
   },
   {
     "id": "mlp_ovr_en",
@@ -102,9 +274,9 @@
       "neutral"
     ],
     "input_kind": "feat",
-    "uar": 0.5337492793015403,
-    "accuracy": 0.501577287066246,
-    "speaker_independent": true
+    "speaker_independent": true,
+    "uar": 0.541731750150023,
+    "accuracy": 0.5063091482649842
   },
   {
     "id": "mlp_ovr_es",
@@ -119,9 +291,9 @@
       "neutral"
     ],
     "input_kind": "feat",
-    "uar": 0.4518714024371575,
-    "accuracy": 0.4516971279373368,
-    "speaker_independent": false
+    "speaker_independent": false,
+    "uar": 0.43797806443464676,
+    "accuracy": 0.43777197563098347
   },
   {
     "id": "mlp_ovr_multi",
@@ -137,9 +309,9 @@
       "neutral"
     ],
     "input_kind": "feat",
-    "uar": 0.48212974710799544,
-    "accuracy": 0.44438531133581693,
-    "speaker_independent": false
+    "speaker_independent": false,
+    "uar": 0.4757073739543905,
+    "accuracy": 0.427354976051091
   },
   {
     "id": "mlp_ovr_pt",
@@ -152,9 +324,9 @@
       "neutral"
     ],
     "input_kind": "feat",
-    "uar": 0.5956521484990496,
-    "accuracy": 0.5994694960212201,
-    "speaker_independent": true
+    "speaker_independent": true,
+    "uar": 0.5848839342895772,
+    "accuracy": 0.5888594164456233
   },
   {
     "id": "mlp_pt",
@@ -167,9 +339,95 @@
       "neutral"
     ],
     "input_kind": "feat",
-    "uar": 0.5928872076119995,
-    "accuracy": 0.596816976127321,
-    "speaker_independent": true
+    "speaker_independent": true,
+    "uar": 0.5695016569924063,
+    "accuracy": 0.5729442970822282
+  },
+  {
+    "id": "resnet_ft_de",
+    "arch": "resnet_ft",
+    "language": "de",
+    "classes": [
+      "anger",
+      "disgust",
+      "fear",
+      "happiness",
+      "sadness",
+      "neutral",
+      "boredom"
+    ],
+    "input_kind": "mel",
+    "speaker_independent": true,
+    "uar": 0.4805885552920492,
+    "accuracy": 0.5065420560747663
+  },
+  {
+    "id": "resnet_ft_en",
+    "arch": "resnet_ft",
+    "language": "en",
+    "classes": [
+      "anger",
+      "disgust",
+      "fear",
+      "happiness",
+      "sadness",
+      "surprise",
+      "neutral"
+    ],
+    "input_kind": "mel",
+    "speaker_independent": true,
+    "uar": 0.4341906703378164,
+    "accuracy": 0.3864353312302839
+  },
+  {
+    "id": "resnet_ft_es",
+    "arch": "resnet_ft",
+    "language": "es",
+    "classes": [
+      "anger",
+      "disgust",
+      "fear",
+      "happiness",
+      "sadness",
+      "neutral"
+    ],
+    "input_kind": "mel",
+    "speaker_independent": false,
+    "uar": 0.29493327286366006,
+    "accuracy": 0.2950391644908616
+  },
+  {
+    "id": "resnet_ft_multi",
+    "arch": "resnet_ft",
+    "language": "multi",
+    "classes": [
+      "anger",
+      "disgust",
+      "fear",
+      "happiness",
+      "sadness",
+      "surprise",
+      "neutral"
+    ],
+    "input_kind": "mel",
+    "speaker_independent": false,
+    "uar": 0.39882990635143595,
+    "accuracy": 0.35497605109100583
+  },
+  {
+    "id": "resnet_ft_pt",
+    "arch": "resnet_ft",
+    "language": "pt",
+    "classes": [
+      "anger",
+      "happiness",
+      "sadness",
+      "neutral"
+    ],
+    "input_kind": "mel",
+    "speaker_independent": true,
+    "uar": 0.5943035803234693,
+    "accuracy": 0.596816976127321
   },
   {
     "id": "scratch_cnn_de",
@@ -185,8 +443,76 @@
       "boredom"
     ],
     "input_kind": "mel",
-    "uar": 0.6008666931164811,
-    "accuracy": 0.6037383177570094,
-    "speaker_independent": true
+    "speaker_independent": true,
+    "uar": 0.6568666715407596,
+    "accuracy": 0.6766355140186916
+  },
+  {
+    "id": "scratch_cnn_en",
+    "arch": "scratch_cnn",
+    "language": "en",
+    "classes": [
+      "anger",
+      "disgust",
+      "fear",
+      "happiness",
+      "sadness",
+      "surprise",
+      "neutral"
+    ],
+    "input_kind": "mel",
+    "speaker_independent": true,
+    "uar": 0.5772809370844952,
+    "accuracy": 0.5362776025236593
+  },
+  {
+    "id": "scratch_cnn_es",
+    "arch": "scratch_cnn",
+    "language": "es",
+    "classes": [
+      "anger",
+      "disgust",
+      "fear",
+      "happiness",
+      "sadness",
+      "neutral"
+    ],
+    "input_kind": "mel",
+    "speaker_independent": false,
+    "uar": 0.3546870216006859,
+    "accuracy": 0.35422106179286333
+  },
+  {
+    "id": "scratch_cnn_multi",
+    "arch": "scratch_cnn",
+    "language": "multi",
+    "classes": [
+      "anger",
+      "disgust",
+      "fear",
+      "happiness",
+      "sadness",
+      "surprise",
+      "neutral"
+    ],
+    "input_kind": "mel",
+    "speaker_independent": false,
+    "uar": 0.5636068626214533,
+    "accuracy": 0.5204896221394358
+  },
+  {
+    "id": "scratch_cnn_pt",
+    "arch": "scratch_cnn",
+    "language": "pt",
+    "classes": [
+      "anger",
+      "happiness",
+      "sadness",
+      "neutral"
+    ],
+    "input_kind": "mel",
+    "speaker_independent": true,
+    "uar": 0.5565016366612111,
+    "accuracy": 0.5596816976127321
   }
 ]

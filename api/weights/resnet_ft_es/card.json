@@ -1,0 +1,21 @@
+{
+  "id": "resnet_ft_es",
+  "arch": "resnet_ft",
+  "language": "es",
+  "classes": [
+    "anger",
+    "disgust",
+    "fear",
+    "happiness",
+    "sadness",
+    "neutral"
+  ],
+  "input_kind": "mel",
+  "scaler": {},
+  "protocol": "cv5",
+  "n_train": 574,
+  "n_val": 143,
+  "n_test": 1149,
+  "train_seconds": 39.6,
+  "speaker_independent": false
+}

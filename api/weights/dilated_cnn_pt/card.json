@@ -1,0 +1,19 @@
+{
+  "id": "dilated_cnn_pt",
+  "arch": "dilated_cnn",
+  "language": "pt",
+  "classes": [
+    "anger",
+    "happiness",
+    "sadness",
+    "neutral"
+  ],
+  "input_kind": "mel",
+  "scaler": {},
+  "protocol": "cv5",
+  "n_train": 193,
+  "n_val": 96,
+  "n_test": 377,
+  "train_seconds": 46.4,
+  "speaker_independent": true
+}
