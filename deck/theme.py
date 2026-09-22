@@ -1,9 +1,14 @@
+from pathlib import Path
+
+from PIL import Image
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.oxml.ns import qn
 from pptx.util import Inches, Pt
+
+FOOTER_SAFE_Y = 7.05  # leave 0.07 in above the footer rule at y=7.12
 
 ORANGE, BLUE, RED, LIGHT_BLUE = (RGBColor.from_string(c) for c in ("E9500E", "008BD2", "E4003B", "32BEF0"))
 TEXT, MUTED, WHITE, BLACK = (RGBColor.from_string(c) for c in ("222222", "595959", "FFFFFF", "000000"))
@@ -115,9 +120,16 @@ def bullets(slide, items, color, x=0.55, y=1.65, w=6.3, h=4.6, size=14):
 
 
 def picture(slide, path, x, y, w, caption=None):
+    path = Path(path)
+    with Image.open(path) as img:
+        img_w, img_h = img.size
+    h = w * img_h / img_w
+    bottom = y + h
+    if bottom > FOOTER_SAFE_Y:
+        raise ValueError(f"picture {path.name} would end at y={bottom:.2f} > {FOOTER_SAFE_Y}")
     pic = slide.shapes.add_picture(str(path), Inches(x), Inches(y), width=Inches(w))
     if caption:
-        _text(slide, caption, x, y + pic.height / 914400 + 0.08, w, 0.4, 10, MUTED)
+        _text(slide, caption, x, y + h + 0.08, w, 0.4, 10, MUTED)
     return pic
 
 

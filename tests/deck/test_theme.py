@@ -1,3 +1,5 @@
+import pytest
+from PIL import Image
 from pptx.util import Inches
 
 from deck import theme
@@ -35,3 +37,23 @@ def test_bullets_and_cards_render_text():
     theme.cards(s, ["one", "two"], theme.RED)
     joined = " ".join(_texts(s))
     assert "▸ plain" in joined and "Lead rest" in joined and "one" in joined and "✓" in joined
+
+
+def test_picture_raises_when_it_would_cover_the_footer(tmp_path):
+    """A tall/narrow image placed low on the slide would extend past FOOTER_SAFE_Y (7.05) and
+    hide the footer rule/text beneath it -- this must be caught before add_picture runs."""
+    prs = theme.new_deck()
+    s = theme.content_slide(prs, "x", "y", theme.RED)
+    tall = tmp_path / "tall.png"
+    Image.new("RGB", (200, 400), "white").save(tall)  # aspect (w/h) = 0.5
+    with pytest.raises(ValueError, match="tall.png"):
+        theme.picture(s, tall, 0.55, 4.3, 5.8)  # height = 5.8/0.5 = 11.6in -> bottom way past 7.05
+
+
+def test_picture_does_not_raise_when_it_fits(tmp_path):
+    prs = theme.new_deck()
+    s = theme.content_slide(prs, "x", "y", theme.RED)
+    fits = tmp_path / "fits.png"
+    Image.new("RGB", (400, 200), "white").save(fits)  # aspect (w/h) = 2.0
+    pic = theme.picture(s, fits, 0.55, 4.05, 4.4)  # height = 4.4/2.0 = 2.2in -> bottom = 6.25 < 7.05
+    assert pic is not None

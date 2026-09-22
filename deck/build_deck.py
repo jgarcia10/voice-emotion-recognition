@@ -86,9 +86,9 @@ def build(out: Path, stats_dir: Path, clip, repo_url: str, web_url: str) -> Path
     T.bullets(s, ["The same sentence can be angry, sad or joyful — the words do not change, the voice does.",
                   ("Cues: ", "pitch and its movement, loudness, speaking rate, voice quality."),
                   ("Uses: ", "assistive and social robots, call triage, mental-health monitoring."),
-                  ("Care: ", "consent, bias across languages and speakers, and never covert use.")], B, w=5.6, size=15)
-    T.picture(s, cf["speaker_wave"], 6.5, 1.5, 6.2, caption="illustration")
-    T.picture(s, cf["emotion_pair"], 0.55, 4.3, 5.8)
+                  ("Care: ", "consent, bias across languages and speakers, and never covert use.")], B, x=0.55, y=1.5, w=5.6, h=2.4, size=14)
+    T.picture(s, cf["speaker_wave"], 6.5, 1.45, 6.2, caption="illustration")
+    T.picture(s, cf["emotion_pair"], 0.55, 4.05, 4.4)
 
     s = T.content_slide(prs, "labels", "The “big six” emotions, plus neutral", B)
     T.picture(s, cf["emotion_icons"], 0.7, 1.4, 11.9)
