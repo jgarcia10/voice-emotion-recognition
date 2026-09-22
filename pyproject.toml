@@ -18,6 +18,7 @@ dependencies = [
 [project.optional-dependencies]
 train = ["torch", "torchvision"]
 dev = ["pytest"]
+deck = ["python-pptx", "matplotlib", "qrcode[pil]"]
 
 [build-system]
 requires = ["setuptools>=68"]
