@@ -10,13 +10,13 @@ from ser.config import CLIP_SAMPLES, SR
 MIN_SECONDS = 0.5
 
 
-def load_audio(src) -> np.ndarray:
+def load_audio(src, min_seconds: float = MIN_SECONDS) -> np.ndarray:
     handle = io.BytesIO(src) if isinstance(src, (bytes, bytearray)) else str(Path(src))
     y, sr = sf.read(handle, dtype="float32", always_2d=True)
     y = y.mean(axis=1)
     if sr != SR:
         y = librosa.resample(y, orig_sr=sr, target_sr=SR)
-    if len(y) < MIN_SECONDS * SR:
+    if len(y) < min_seconds * SR:
         raise ValueError("audio too short")
     peak = float(np.max(np.abs(y)))
     if peak > 0:

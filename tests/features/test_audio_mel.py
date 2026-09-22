@@ -32,6 +32,15 @@ def test_load_audio_rejects_short():
         load_audio(buf.getvalue())
 
 
+def test_load_audio_min_seconds_override():
+    buf = io.BytesIO()
+    sf.write(buf, np.zeros(int(0.3 * config.SR), dtype=np.float32) + 0.1, config.SR, format="WAV")
+    audio_bytes = buf.getvalue()
+    with pytest.raises(ValueError, match="too short"):
+        load_audio(audio_bytes)
+    assert len(load_audio(audio_bytes, min_seconds=0.2)) == int(0.3 * config.SR)
+
+
 def test_fix_length_pads_and_crops():
     assert len(fix_length(np.ones(100, dtype=np.float32))) == config.CLIP_SAMPLES
     long = np.arange(config.CLIP_SAMPLES + 10, dtype=np.float32)
