@@ -1,27 +1,57 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { expect, test, vi } from 'vitest'
-import { INDEX } from '../test/fixtures/stats'
+import { INDEX, RUN } from '../test/fixtures/stats'
 import Compare from './Compare'
 
-vi.mock('../lib/stats', async (orig) => ({ ...(await orig<typeof import('../lib/stats')>()), fetchIndex: vi.fn(async () => INDEX) }))
+vi.mock('../lib/stats', async (orig) => ({
+  ...(await orig<typeof import('../lib/stats')>()),
+  fetchIndex: vi.fn(async () => INDEX),
+  fetchRun: vi.fn(async (id: string) => ({ ...RUN, id })),
+}))
 
-test('grid shows UAR per architecture and language, with missing runs dashed', async () => {
-  render(<Compare />)
-  const grid = await screen.findByRole('table', { name: /uar by architecture and language/i })
-  expect(within(grid).getByText('68.0%')).toBeInTheDocument()
-  expect(within(grid).getByText('52.0%')).toBeInTheDocument()
-  expect(within(grid).getAllByText('–').length).toBeGreaterThan(0)
-  expect(within(grid).getByText('3 classes · chance 33.3%')).toBeInTheDocument()
+const renderCompare = () => render(<MemoryRouter><Compare /></MemoryRouter>)
+
+test('the language segmented control lists English and Spanish', async () => {
+  renderCompare()
+  const group = await screen.findByRole('radiogroup', { name: /language/i })
+  expect(within(group).getByRole('radio', { name: 'English' })).toBeInTheDocument()
+  expect(within(group).getByRole('radio', { name: 'Spanish' })).toBeInTheDocument()
 })
 
-test('flags the non speaker-independent language', async () => {
-  render(<Compare />)
-  expect(await screen.findByText(/spanish scores are not guaranteed speaker-independent/i)).toBeInTheDocument()
+test('defaults to English and ranks the leaderboard by UAR', async () => {
+  renderCompare()
+  const leaderboard = await screen.findByRole('list', { name: /leaderboard/i })
+  expect(within(leaderboard).getByText('Fully connected')).toBeInTheDocument()
+  expect(within(leaderboard).getByText('52.0%')).toBeInTheDocument()
 })
 
-test('cross-lingual heatmap renders null as a dash', async () => {
-  render(<Compare />)
-  const heat = await screen.findByRole('table', { name: /cross-lingual transfer/i })
-  expect(within(heat).getByText('30.0%')).toBeInTheDocument()
-  expect(within(heat).getByText('–')).toBeInTheDocument()
+test('switching to Spanish shows its leaderboard, class count and speaker-independence note', async () => {
+  renderCompare()
+  const spanish = await screen.findByRole('radio', { name: 'Spanish' })
+  fireEvent.click(spanish)
+  const leaderboard = await screen.findByRole('list', { name: /leaderboard/i })
+  expect(within(leaderboard).getByText('68.0%')).toBeInTheDocument()
+  expect(screen.getByText('3 emotion classes · chance level 33.3%')).toBeInTheDocument()
+  expect(screen.getByText(/speaker independence is not guaranteed/i)).toBeInTheDocument()
+})
+
+test('the emotion heatmap renders the Spanish emotions and a recall cell', async () => {
+  renderCompare()
+  fireEvent.click(await screen.findByRole('radio', { name: 'Spanish' }))
+  const heatmap = await screen.findByRole('table', { name: /recall per emotion/i })
+  expect(within(heatmap).getByText('Anger')).toBeInTheDocument()
+  expect(within(heatmap).getByText('Happiness')).toBeInTheDocument()
+  expect(within(heatmap).getByText('Sadness')).toBeInTheDocument()
+  expect(within(heatmap).getByText('90.0%')).toBeInTheDocument()
+})
+
+test('the transfer panel is collapsed by default and contains the cross-lingual matrix', async () => {
+  renderCompare()
+  const summary = await screen.findByText(/transfer between languages/i)
+  const details = summary.closest('details')
+  expect(details).not.toBeNull()
+  expect(details).not.toHaveAttribute('open')
+  expect(within(details as HTMLElement).getByText('30.0%')).toBeInTheDocument()
+  expect(within(details as HTMLElement).getByText('–')).toBeInTheDocument()
 })
