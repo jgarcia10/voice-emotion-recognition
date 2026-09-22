@@ -50,3 +50,29 @@ test('clicking the corner switch also calls onToggle exactly once (does not doub
   fireEvent.click(screen.getByRole('switch'))
   expect(onToggle).toHaveBeenCalledTimes(1)
 })
+
+test('focusing the card and pressing Enter, then Space, calls onToggle exactly once each', () => {
+  const onToggle = vi.fn()
+  render(<ModelCard model={MODEL} selected={false} onToggle={onToggle} />)
+  const card = screen.getByRole('button', { name: /CNN from scratch/i })
+  card.focus()
+
+  fireEvent.keyDown(card, { key: 'Enter' })
+  expect(onToggle).toHaveBeenCalledTimes(1)
+
+  fireEvent.keyDown(card, { key: ' ' })
+  expect(onToggle).toHaveBeenCalledTimes(2)
+})
+
+test('pressing a key on the corner switch does not double-fire onToggle via bubbling to the card', () => {
+  const onToggle = vi.fn()
+  render(<ModelCard model={MODEL} selected={false} onToggle={onToggle} />)
+  fireEvent.keyDown(screen.getByRole('switch'), { key: 'Enter' })
+  expect(onToggle).toHaveBeenCalledTimes(1)
+})
+
+test('the corner switch is not a separate tab stop (tabIndex -1); the card carries keyboard focus', () => {
+  render(<ModelCard model={MODEL} selected={false} onToggle={() => {}} />)
+  expect(screen.getByRole('switch')).toHaveAttribute('tabindex', '-1')
+  expect(screen.getByRole('button', { name: /CNN from scratch/i })).toHaveAttribute('tabindex', '0')
+})

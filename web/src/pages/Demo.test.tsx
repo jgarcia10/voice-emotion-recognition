@@ -80,3 +80,10 @@ test('switching the language to German via the segmented control selects the Ger
   const deCard = await screen.findByRole('button', { name: /60%/, pressed: true })
   expect(deCard).toBeInTheDocument()
 })
+
+test('the "Upload a clip" file input is visually hidden but keyboard-reachable (sr-only, not display:none)', () => {
+  render(<Demo onEmotion={() => {}} />)
+  const input = screen.getByLabelText(/upload a clip/i)
+  expect(input).not.toHaveClass('hidden')
+  expect(input).toHaveClass('sr-only')
+})

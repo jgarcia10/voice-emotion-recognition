@@ -124,9 +124,9 @@ export default function Demo({ onEmotion }: { onEmotion: (color?: string) => voi
               </div>
             </div>
 
-            <label className="glass inline-flex w-fit cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-xs text-[var(--muted)] transition hover:text-[var(--text)]">
+            <label className="glass inline-flex w-fit cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-xs text-[var(--muted)] transition hover:text-[var(--text)] focus-within:ring-2 focus-within:ring-[var(--accent)]">
               Upload a clip
-              <input type="file" accept="audio/*" className="hidden" onChange={(e) => e.target.files?.[0] && run(e.target.files[0])} />
+              <input type="file" accept="audio/*" className="sr-only" onChange={(e) => e.target.files?.[0] && run(e.target.files[0])} />
             </label>
           </div>
         </div>
