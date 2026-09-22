@@ -13,8 +13,8 @@ All audio is 16 kHz mono; features are speaker-independent, with a fixed label o
 ## Links
 
 - Repository: https://github.com/jgarcia10/voice-emotion-recognition
-- Live app: _deployment pending — see docs/deployment.md_
-- API: _deployment pending — see docs/deployment.md_
+- Live app: https://mango-tree-08fd18503.3.azurestaticapps.net
+- API: https://ser-api.nicecliff-60a519e3.westeurope.azurecontainerapps.io
 
 ## Quick start
 

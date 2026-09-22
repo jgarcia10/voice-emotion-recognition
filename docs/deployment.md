@@ -3,6 +3,7 @@
 REPO_URL: https://github.com/jgarcia10/voice-emotion-recognition
 ACR: serdemo30573
 API_URL: https://ser-api.nicecliff-60a519e3.westeurope.azurecontainerapps.io
+WEB_URL: https://mango-tree-08fd18503.3.azurestaticapps.net
 
 Resource group: `rg-ser-demo` (westeurope), subscription `GoToCloudAI`
 (`cf28f582-49ee-4320-afd7-e191ed282d4b`). Container Apps environment: `ser-env`. App: `ser-api`
@@ -73,3 +74,60 @@ ACR=serdemo30573 ALLOWED_ORIGINS=<web url> scripts/deploy_api.sh
 This reuses the recorded ACR name, rebuilds the image in ACR from the current `HEAD`, and updates
 the `ser-api` Container App in place. Re-run and replace the `API_URL:` line above if the app is
 ever recreated under a different name/region.
+
+## Web deployment (Azure Static Web Apps) — DEPLOYED
+
+`az staticwebapp create -n ser-web -g rg-ser-demo -l westeurope --sku Free -o none` succeeded on
+the first try (Free SKU is available in westeurope for this subscription — no fallback region
+needed). Hostname: `mango-tree-08fd18503.3.azurestaticapps.net`.
+
+CI/CD: `.github/workflows/web.yml` deploys `web/dist` via `Azure/static-web-apps-deploy@v1` on
+push to `main` (paths `web/**`, the workflow file) or `workflow_dispatch`. Secrets/variables wired
+via `gh`:
+- `AZURE_STATIC_WEB_APPS_API_TOKEN` (repo secret) ← `az staticwebapp secrets list -n ser-web -g
+  rg-ser-demo --query properties.apiKey -o tsv`
+- `VITE_API_URL` (repo variable, set via `gh api -X POST .../actions/variables` — this machine's
+  `gh` is v2.4.0 and has no `gh variable` subcommand) = the `API_URL` above.
+
+`main` was fast-forwarded to the `feat/ml-pipeline` head and pushed (owner-authorised for this
+task) so the workflow's `push: branches: [main]` trigger has something to build. Because that push
+created the `main` ref for the first time, GitHub's path filter did not fire on the branch-creation
+event, so the first run was started explicitly with `workflow_dispatch` (`ref=main`) — this is one
+of the workflow's declared triggers. Run:
+https://github.com/jgarcia10/voice-emotion-recognition/actions/runs/35704748390 — `success`
+(build+test+typecheck+deploy, ~2 minutes).
+
+### CORS
+
+Redeployed the API with the web origin allow-listed:
+```
+ACR=serdemo30573 ALLOWED_ORIGINS=https://mango-tree-08fd18503.3.azurestaticapps.net scripts/deploy_api.sh
+```
+Rebuilt and pushed `ser-api:bb294b7` (same `API_URL`, ACR build ~4m42s), updated the `ser-api`
+Container App revision in place with `ALLOWED_ORIGINS` set. `az containerapp revision list`
+confirms the new revision (`ser-api--0000001`) is `Healthy`/`Provisioned`.
+
+### End-to-end verification (curl, no browser)
+
+```
+curl -s -o /dev/null -w "%{http_code}\n" https://mango-tree-08fd18503.3.azurestaticapps.net/
+# 200, body contains <div id="root">
+
+curl -s https://mango-tree-08fd18503.3.azurestaticapps.net/stats/index.json | python3 -c "import json,sys; json.load(sys.stdin)"
+# 200, valid JSON (keys: generated, labels, runs, cross_lingual)
+
+curl -s -i -X OPTIONS https://ser-api.nicecliff-60a519e3.westeurope.azurecontainerapps.io/predict \
+  -H "Origin: https://mango-tree-08fd18503.3.azurestaticapps.net" \
+  -H "Access-Control-Request-Method: POST" \
+  -H "Access-Control-Request-Headers: content-type"
+# 200, access-control-allow-origin: https://mango-tree-08fd18503.3.azurestaticapps.net
+
+curl -s -i -X POST https://ser-api.nicecliff-60a519e3.westeurope.azurecontainerapps.io/predict \
+  -H "Origin: https://mango-tree-08fd18503.3.azurestaticapps.net" \
+  -F "audio=@data/raw/emodb/wav/03a01Wa.wav" -F "models=mlp_de"
+# 200, access-control-allow-origin header present, predictions[0].top == "anger" (matches the
+# clip's true label), cold-start timings.total_ms ~21.6s
+```
+
+A real-browser check (recording flow, waking-the-model-server state, live animations, console
+free of CORS errors) is left to the owner — outside what a non-browser agent can verify.
