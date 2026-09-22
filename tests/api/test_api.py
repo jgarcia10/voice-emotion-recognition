@@ -50,6 +50,31 @@ def test_predict_rejects_large_upload(client):
     assert r.status_code == 413
 
 
+def test_predict_rejects_large_upload_early_from_content_length(client):
+    # A forged/oversized Content-Length header must be rejected before the body is read,
+    # not just after Starlette has buffered it. httpx/TestClient preserves an explicit
+    # content-length header rather than recomputing it from the (tiny) actual body.
+    r = client.post("/predict", data={"models": ["mlp_de"]},
+                    files={"audio": ("a.wav", b"tiny", "audio/wav")},
+                    headers={"content-length": str(20 * 1024 * 1024)})
+    assert r.status_code == 413 and r.json()["detail"] == "audio file is larger than 10 MB"
+
+
+def test_unknown_model_skips_registry_load(client, vowel, monkeypatch):
+    from api.registry import Registry
+    calls = []
+
+    def spy_get(self, run_id):
+        calls.append(run_id)
+        raise KeyError(run_id)
+
+    monkeypatch.setattr(Registry, "get", spy_get)
+    r = client.post("/predict", files={"audio": ("a.wav", _wav(np.tile(vowel[0], 2)), "audio/wav")},
+                    data={"models": ["nope"]})
+    assert r.status_code == 404
+    assert calls == []
+
+
 def test_silence_is_422(client):
     rng = np.random.default_rng(0)
     r = client.post("/predict", data={"models": ["mlp_de"]},
