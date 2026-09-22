@@ -13,8 +13,8 @@ def _speechlike(vowel, seconds=2):
 
 def test_registry_lists_and_caches(weights_dir):
     reg = Registry(weights_dir)
-    assert {m["id"] for m in reg.index} == {"scratch_cnn_de", "mlp_de"}
-    assert set(reg.ids_for("de")) == {"mlp_de", "scratch_cnn_de"} and reg.ids_for("fr") == []
+    assert {m["id"] for m in reg.index} == {"scratch_cnn_de", "mlp_de", "fusion_cnn_de"}
+    assert set(reg.ids_for("de")) == {"mlp_de", "scratch_cnn_de", "fusion_cnn_de"} and reg.ids_for("fr") == []
     assert reg.get("mlp_de")[0] is reg.get("mlp_de")[0]
     with pytest.raises(KeyError):
         reg.get("nope")
@@ -31,6 +31,14 @@ def test_analyse_schema(weights_dir, vowel):
     assert [p["model_id"] for p in out["predictions"]] == ["scratch_cnn_de", "mlp_de"]
     for p in out["predictions"]:
         assert abs(sum(p["probs"]) - 1) < 1e-4 and p["top"] in p["classes"]
+
+
+def test_analyse_fusion_model(weights_dir, vowel):
+    out = analyse(_speechlike(vowel), Registry(weights_dir), ["fusion_cnn_de"])
+    assert len(out["predictions"]) == 1
+    p = out["predictions"][0]
+    assert p["arch"] == "fusion_cnn"
+    assert abs(sum(p["probs"]) - 1) < 1e-4
 
 
 def test_analyse_rejects_noise(weights_dir):

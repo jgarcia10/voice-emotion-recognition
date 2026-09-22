@@ -21,8 +21,8 @@ def _wav(y):
 
 
 def test_health_and_models(client):
-    assert client.get("/health").json() == {"status": "ok", "models": 2}
-    assert {m["id"] for m in client.get("/models").json()["models"]} == {"scratch_cnn_de", "mlp_de"}
+    assert client.get("/health").json() == {"status": "ok", "models": 3}
+    assert {m["id"] for m in client.get("/models").json()["models"]} == {"scratch_cnn_de", "mlp_de", "fusion_cnn_de"}
 
 
 def test_predict_ok(client, vowel):
