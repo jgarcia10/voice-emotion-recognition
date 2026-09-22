@@ -30,3 +30,4 @@ include = ["ser*"]
 testpaths = ["tests"]
 markers = ["slow: needs downloaded data or long runtime"]
 addopts = "-m 'not slow'"
+pythonpath = ["."]
