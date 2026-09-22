@@ -16,6 +16,7 @@ def _stub_picture(out_dir, *_args):
     placement used in build_deck.py (the tightest requires aspect >= ~2.64). A square QR code
     (aspect 1.0) is too narrow/tall for several placements and would trip the guard."""
     path = Path(out_dir) / "stub_wide.png"
+    Path(out_dir).mkdir(parents=True, exist_ok=True)
     Image.new("RGB", (700, 200), "white").save(path)
     return path
 
