@@ -1,11 +1,12 @@
 from ser.models.dilated_cnn import DilatedCNN
+from ser.models.fusion_cnn import FusionCNN
 from ser.models.mlp import MLP, OneVsRestMLP
 from ser.models.resnet_ft import ResNetFT
 from ser.models.scratch_cnn import ScratchCNN
 
-ARCHS = ["scratch_cnn", "resnet_ft", "dilated_cnn", "mlp", "mlp_ovr"]
+ARCHS = ["scratch_cnn", "resnet_ft", "dilated_cnn", "mlp", "mlp_ovr", "fusion_cnn"]
 INPUT_KIND = {"scratch_cnn": "mel", "resnet_ft": "mel", "dilated_cnn": "mel",
-              "mlp": "feat", "mlp_ovr": "feat"}
+              "mlp": "feat", "mlp_ovr": "feat", "fusion_cnn": "both"}
 
 
 def build_model(arch: str, n_classes: int, n_features: int = 73):
@@ -19,6 +20,8 @@ def build_model(arch: str, n_classes: int, n_features: int = 73):
         return MLP(n_features, n_classes)
     if arch == "mlp_ovr":
         return OneVsRestMLP(n_features, n_classes)
+    if arch == "fusion_cnn":
+        return FusionCNN(n_classes, n_features)
     raise KeyError(arch)
 
 

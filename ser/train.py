@@ -13,16 +13,21 @@ from ser.config import RUNS_DIR, SEED
 from ser.data.manifest import classes_for, load_manifest, select
 from ser.data.splits import SMALL_SPEAKER_THRESHOLD, cv_folds
 from ser.models import ARCHS, INPUT_KIND, build_model
-from ser.torch_data import FeatDataset, MelDataset, feature_scaler
+from ser.torch_data import FeatDataset, FusionDataset, MelDataset, feature_scaler
 
-DEFAULT_EPOCHS = {"scratch_cnn": 40, "dilated_cnn": 40, "resnet_ft": 15, "mlp": 80, "mlp_ovr": 80}
+DEFAULT_EPOCHS = {"scratch_cnn": 40, "dilated_cnn": 40, "resnet_ft": 15, "mlp": 80, "mlp_ovr": 80,
+                  "fusion_cnn": 40}
 PATIENCE = 8
 
 
 def _dataset(arch, df, classes, scaler, augment):
-    if INPUT_KIND[arch] == "mel":
+    kind = INPUT_KIND[arch]
+    if kind == "mel":
         return MelDataset(df, classes, augment=augment, seed=SEED)
-    return FeatDataset(df, classes, np.asarray(scaler["mean"]), np.asarray(scaler["std"]))
+    mean, std = np.asarray(scaler["mean"]), np.asarray(scaler["std"])
+    if kind == "both":
+        return FusionDataset(df, classes, mean, std, augment=augment, seed=SEED)
+    return FeatDataset(df, classes, mean, std)
 
 
 def _loss_fn(arch, train_labels, n_classes):
@@ -56,7 +61,7 @@ def predict(model, arch, df, classes, scaler):
 def fit(arch, train_df, val_df, classes, epochs, device="cpu"):
     torch.manual_seed(SEED)
     scaler = {}
-    if INPUT_KIND[arch] == "feat":
+    if INPUT_KIND[arch] != "mel":
         mean, std = feature_scaler(train_df)
         scaler = {"mean": mean.tolist(), "std": std.tolist()}
     train_ds = _dataset(arch, train_df, classes, scaler, augment=True)

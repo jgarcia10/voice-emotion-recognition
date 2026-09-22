@@ -7,7 +7,9 @@ from ser.models import ARCHS, INPUT_KIND, build_model, count_trainable
 @pytest.mark.parametrize("arch", ARCHS)
 def test_forward_shape(arch):
     model = build_model(arch, n_classes=7).eval()
-    x = torch.randn(2, 1, 64, 301) if INPUT_KIND[arch] == "mel" else torch.randn(2, 73)
+    kind = INPUT_KIND[arch]
+    mel, feat = torch.randn(2, 1, 64, 301), torch.randn(2, 73)
+    x = mel if kind == "mel" else feat if kind == "feat" else [mel, feat]
     with torch.no_grad():
         assert model(x).shape == (2, 7)
 

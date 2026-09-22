@@ -46,6 +46,19 @@ class FeatDataset(Dataset):
         return self.x[i], self.y[i]
 
 
+class FusionDataset(Dataset):
+    def __init__(self, df, classes, mean, std, augment=False, seed=0):
+        self.mel = MelDataset(df, classes, augment=augment, seed=seed)
+        self.feat = FeatDataset(df, classes, mean, std)
+        self.y = self.mel.y
+
+    def __len__(self):
+        return len(self.y)
+
+    def __getitem__(self, i):
+        return (self.mel[i][0], self.feat[i][0]), self.y[i]
+
+
 def feature_scaler(df):
     feats = np.stack([np.load(CACHE_DIR / "feat" / f"{u}.npy") for u in df["utt_id"]])
     return feats.mean(0), feats.std(0) + 1e-6

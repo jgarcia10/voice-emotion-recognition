@@ -19,7 +19,9 @@ def load_run(run_dir: Path):
 
 
 def _latency_ms(model, arch, repeats=20):
-    x = torch.randn(1, 1, 64, 301) if INPUT_KIND[arch] == "mel" else torch.randn(1, 73)
+    kind = INPUT_KIND[arch]
+    mel, feat = torch.randn(1, 1, 64, 301), torch.randn(1, 73)
+    x = mel if kind == "mel" else feat if kind == "feat" else [mel, feat]
     with torch.no_grad():
         for _ in range(3):
             model(x)
