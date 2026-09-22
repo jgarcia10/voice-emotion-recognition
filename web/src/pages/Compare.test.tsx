@@ -1,13 +1,14 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { expect, test, vi } from 'vitest'
-import { INDEX, RUN } from '../test/fixtures/stats'
+import { INDEX, INDEX_TWO_ES, RUN, RUN_ES_B } from '../test/fixtures/stats'
+import { fetchIndex } from '../lib/stats'
 import Compare from './Compare'
 
 vi.mock('../lib/stats', async (orig) => ({
   ...(await orig<typeof import('../lib/stats')>()),
   fetchIndex: vi.fn(async () => INDEX),
-  fetchRun: vi.fn(async (id: string) => ({ ...RUN, id })),
+  fetchRun: vi.fn(async (id: string) => (id === 'mlp_es' ? RUN_ES_B : { ...RUN, id })),
 }))
 
 const renderCompare = () => render(<MemoryRouter><Compare /></MemoryRouter>)
@@ -54,4 +55,15 @@ test('the transfer panel is collapsed by default and contains the cross-lingual 
   expect(details).not.toHaveAttribute('open')
   expect(within(details as HTMLElement).getByText('30.0%')).toBeInTheDocument()
   expect(within(details as HTMLElement).getByText('–')).toBeInTheDocument()
+})
+
+test('the heatmap shows the union of emotions across runs and a dash for a missing cell', async () => {
+  vi.mocked(fetchIndex).mockResolvedValueOnce(INDEX_TWO_ES)
+  renderCompare()
+  const heatmap = await screen.findByRole('table', { name: /recall per emotion/i })
+  expect(within(heatmap).getByText('Anger')).toBeInTheDocument()
+  expect(within(heatmap).getByText('Happiness')).toBeInTheDocument()
+  expect(within(heatmap).getByText('Sadness')).toBeInTheDocument()
+  const mlpRow = within(heatmap).getByText('Fully connected').closest('tr') as HTMLElement
+  expect(within(mlpRow).getByText('–')).toBeInTheDocument()
 })

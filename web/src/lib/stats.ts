@@ -25,3 +25,4 @@ export const fetchIndex = () => get<StatsIndex>('/stats/index.json')
 export const fetchRun = (id: string) => get<RunStats>(`/stats/${id}.json`)
 export const chance = (n: number) => 1 / n
 export const pct = (x: number) => `${(x * 100).toFixed(1)}%`
+export const formatParams = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)} M` : `${(n / 1e3).toFixed(0)} k`)

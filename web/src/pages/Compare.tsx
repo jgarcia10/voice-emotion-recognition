@@ -5,7 +5,7 @@ import { Glass } from '../components/Glass'
 import { Segmented } from '../components/Segmented'
 import { ARCH_LABEL, LANG_LABEL } from '../lib/labels'
 import { emotionColor, emotionLabel } from '../lib/emotions'
-import { chance, fetchIndex, fetchRun, pct, type RunStats, type StatsIndex } from '../lib/stats'
+import { chance, fetchIndex, fetchRun, formatParams, pct, type RunStats, type StatsIndex } from '../lib/stats'
 
 const ARCH_COLOR: Record<string, string> = {
   scratch_cnn: '#7c8cff', resnet_ft: '#22d3ee', dilated_cnn: '#f472b6',
@@ -14,7 +14,7 @@ const ARCH_COLOR: Record<string, string> = {
 const LANG_COLOR: Record<string, string> = { de: '#7c8cff', en: '#22d3ee', es: '#fbbf24', pt: '#84cc16', multi: '#a855f7' }
 
 const shade = (v: number) => ({ background: `rgba(124,140,255,${0.06 + v * 0.85})`, color: v > 0.55 ? '#0b1020' : 'var(--text)' })
-const formatParams = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)} M` : `${(n / 1e3).toFixed(0)} k`)
+const ROW_COLS = 'grid-cols-[1.25rem_5.5rem_1fr_3.5rem] sm:grid-cols-[1.25rem_9rem_1fr_4rem]'
 
 export default function Compare() {
   const [index, setIndex] = useState<StatsIndex>()
@@ -88,36 +88,39 @@ export default function Compare() {
       </Glass>
 
       <Glass>
-        <h2 className="m-0 mb-5 text-sm font-semibold">Leaderboard — {LANG_LABEL[language]}</h2>
-        <div className="relative pt-5">
-          <div aria-hidden className="pointer-events-none absolute inset-y-0 z-0 border-l border-dashed border-white/30"
-            style={{ left: `${chanceValue * 100}%` }} />
-          <span aria-hidden className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 text-[10px] uppercase tracking-wide text-[var(--muted)]"
-            style={{ left: `${chanceValue * 100}%` }}>chance</span>
-          <ol aria-label={`Leaderboard — ${LANG_LABEL[language]}`} className="relative z-10 m-0 flex list-none flex-col gap-3 p-0">
-            {leaderboard.map((r, i) => (
-              <motion.li key={r.id} layout={reduceMotion ? undefined : 'position'}>
-                <Link to="/stats" className="block rounded-xl px-1 py-1 no-underline outline-none transition-colors hover:bg-white/5 focus-visible:bg-white/5">
-                  <div className="flex items-center gap-3">
-                    <span className="w-5 shrink-0 text-right text-sm text-[var(--muted)]">{i + 1}</span>
-                    <span className="w-36 shrink-0 truncate text-sm font-medium text-[var(--text)] sm:w-44">{ARCH_LABEL[r.arch] ?? r.arch}</span>
-                    <div className="relative h-7 min-w-0 flex-1 overflow-hidden rounded-full bg-white/5">
-                      <motion.div layout
-                        initial={reduceMotion ? false : { width: 0 }}
-                        animate={{ width: `${r.uar * 100}%` }}
-                        transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 220, damping: 28 }}
-                        className="h-full rounded-full" style={{ background: ARCH_COLOR[r.arch] ?? '#94a3b8' }} />
-                    </div>
-                    <span className="w-16 shrink-0 text-right text-sm font-semibold tabular-nums">{pct(r.uar)}</span>
-                  </div>
-                  <p className="mb-0 ml-8 mt-1 text-xs text-[var(--muted)]">
-                    acc {pct(r.accuracy)} · F1 {pct(r.macro_f1)} · {formatParams(r.params)} params · {r.latency_ms} ms
-                  </p>
-                </Link>
-              </motion.li>
-            ))}
-          </ol>
+        <h2 className="m-0 mb-3 text-sm font-semibold">Leaderboard — {LANG_LABEL[language]}</h2>
+        <div aria-hidden className={`grid ${ROW_COLS} gap-x-3`}>
+          <span /><span />
+          <div className="relative h-4">
+            <span className="absolute -translate-x-1/2 text-[10px] uppercase tracking-wide text-[var(--muted)]"
+              style={{ left: `${chanceValue * 100}%` }}>chance</span>
+          </div>
+          <span />
         </div>
+        <ol aria-label={`Leaderboard — ${LANG_LABEL[language]}`} className="m-0 mt-1 flex list-none flex-col gap-3 p-0">
+          {leaderboard.map((r, i) => (
+            <motion.li key={r.id} layout={reduceMotion ? undefined : 'position'}>
+              <Link to={`/stats?arch=${r.arch}&language=${r.language}`}
+                className={`grid ${ROW_COLS} items-center gap-x-3 gap-y-1 rounded-xl px-1 py-1 no-underline outline-none transition-colors hover:bg-white/5 focus-visible:bg-white/5`}>
+                <span className="text-right text-sm text-[var(--muted)]">{i + 1}</span>
+                <span className="truncate text-sm font-medium text-[var(--text)]">{ARCH_LABEL[r.arch] ?? r.arch}</span>
+                <div className="relative h-7 min-w-0 overflow-hidden rounded-full bg-white/5">
+                  <div aria-hidden className="pointer-events-none absolute inset-y-0 z-10 border-l border-dashed border-white/30"
+                    style={{ left: `${chanceValue * 100}%` }} />
+                  <motion.div layout={reduceMotion ? undefined : true}
+                    initial={reduceMotion ? false : { width: 0 }}
+                    animate={{ width: `${r.uar * 100}%` }}
+                    transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 220, damping: 28 }}
+                    className="relative h-full rounded-full" style={{ background: ARCH_COLOR[r.arch] ?? '#94a3b8' }} />
+                </div>
+                <span className="text-right text-sm font-semibold tabular-nums">{pct(r.uar)}</span>
+                <p className="col-span-3 col-start-2 mb-0 text-xs text-[var(--muted)]">
+                  acc {pct(r.accuracy)} · F1 {pct(r.macro_f1)} · {formatParams(r.params)} params · {r.latency_ms} ms
+                </p>
+              </Link>
+            </motion.li>
+          ))}
+        </ol>
       </Glass>
 
       <Glass>

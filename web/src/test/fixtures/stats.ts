@@ -48,3 +48,27 @@ export const INDEX: StatsIndex = {
   ],
   cross_lingual: { scratch_cnn: { languages: ['en', 'es'], uar: [[0.6, 0.3], [null, 0.68]] } },
 }
+
+// A second Spanish run whose classes are a strict subset of RUN's — exercises the
+// heatmap's "union of emotions, dash for a missing cell" behaviour.
+export const RUN_ES_B: RunStats = {
+  id: 'mlp_es', arch: 'mlp', language: 'es', classes: ['anger', 'happiness'],
+  protocol: 'holdout', speaker_independent: true, n_train: 400, n_test: 120, train_seconds: 30,
+  metrics: { accuracy: 0.6, uar: 0.58, macro_f1: 0.57 },
+  per_class: [
+    { label: 'anger', precision: 0.65, recall: 0.7, f1: 0.67, support: 60 },
+    { label: 'happiness', precision: 0.5, recall: 0.46, f1: 0.48, support: 60 },
+  ],
+  confusion: [[42, 18], [26, 34]],
+  params: 50000, size_mb: 0.25, latency_ms: 0.3,
+  history: { epoch: [1, 2], train_loss: [1.5, 1.1], val_loss: [1.6, 1.2], val_uar: [0.3, 0.58] },
+}
+
+export const INDEX_TWO_ES: StatsIndex = {
+  generated: '2026-09-24T10:00:00Z', labels: ['anger', 'disgust', 'fear', 'happiness', 'sadness', 'surprise', 'neutral'],
+  runs: [
+    { id: 'scratch_cnn_es', arch: 'scratch_cnn', language: 'es', protocol: 'cv5', speaker_independent: false, n_classes: 3, accuracy: 0.7, uar: 0.68, macro_f1: 0.67, params: 1200000, size_mb: 4.8, latency_ms: 9.5 },
+    { id: 'mlp_es', arch: 'mlp', language: 'es', protocol: 'holdout', speaker_independent: true, n_classes: 2, accuracy: 0.6, uar: 0.58, macro_f1: 0.57, params: 50000, size_mb: 0.25, latency_ms: 0.3 },
+  ],
+  cross_lingual: {},
+}
