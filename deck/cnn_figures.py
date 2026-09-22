@@ -156,27 +156,24 @@ def fig_depth(out_dir) -> Path:
         ax.text(x + w / 2, 2.4, label, ha="center", va="center", fontsize=9.5, color=text_color, linespacing=1.4)
         return x + w
 
+    def _arrow(x, gap=0.9):
+        ax.annotate("", xy=(x + gap, 2.4), xytext=(x, 2.4),
+                    arrowprops=dict(arrowstyle="-|>", color=GREY, linewidth=1.6))
+        return x + gap
+
     x = block(x, 1.6, 1.6, "input\n1×64×301", GREY)
     centers.append(x)
     for c, (h_sp, w_sp) in zip(channels, spatial[1:]):
-        ax.annotate("", xy=(x + 0.9, 2.4), xytext=(x, 2.4),
-                    arrowprops=dict(arrowstyle="-|>", color=GREY, linewidth=1.6))
-        x += 0.9
+        x = _arrow(x)
         h = 1.0 + 2.6 * (c - cmin) / (cmax - cmin)
         x = block(x, 1.7, h, f"{c}×{h_sp}×{w_sp}", BLUE)
         centers.append(x)
 
-    ax.annotate("", xy=(x + 0.9, 2.4), xytext=(x, 2.4),
-                arrowprops=dict(arrowstyle="-|>", color=GREY, linewidth=1.6))
-    x += 0.9
+    x = _arrow(x)
     x = block(x, 1.2, 1.2, "GAP", ORANGE)
-    ax.annotate("", xy=(x + 0.9, 2.4), xytext=(x, 2.4),
-                arrowprops=dict(arrowstyle="-|>", color=GREY, linewidth=1.6))
-    x += 0.9
+    x = _arrow(x)
     x = block(x, 1.3, 1.2, "FC", ORANGE)
-    ax.annotate("", xy=(x + 0.9, 2.4), xytext=(x, 2.4),
-                arrowprops=dict(arrowstyle="-|>", color=GREY, linewidth=1.6))
-    x += 0.9
+    x = _arrow(x)
     x = block(x, 1.6, 1.2, "7 classes", RED)
 
     mid = (centers[0] + centers[-1]) / 2
@@ -288,27 +285,33 @@ def fig_spectrogram_patches(out_dir) -> Path:
     dur = len(y) / 16000
     n_frames = mel.shape[1]
 
-    # data-driven onset: frame of maximum short-time energy
+    # data-driven onset: frame of maximum short-time energy, searched only in the last
+    # quarter of the clip (t >= 0.75*dur) -- strictly after the formant box's right edge
+    # (0.7*dur), so the two boxes cannot overlap in x however the box is nudged
     hop = len(y) / n_frames
     energy = np.array([np.sum(y[int(i * hop):int(i * hop) + int(hop) + 1] ** 2) for i in range(n_frames)])
-    onset_frame = int(np.argmax(energy))
+    late = np.flatnonzero(np.arange(n_frames) / n_frames * dur >= 0.75 * dur)
+    search = late if len(late) else np.arange(n_frames)
+    onset_frame = int(search[np.argmax(energy[search])])
     onset_t = onset_frame / n_frames * dur
 
     fig, ax = plt.subplots(figsize=(10.5, 5.2))
     ax.imshow(mel, origin="lower", aspect="auto", cmap="magma", extent=[0, dur, 0, 64])
     ax.set_xlabel("time (s)"); ax.set_ylabel("mel band")
 
+    onset_x0 = min(max(onset_t - 0.02 * dur, 0.75 * dur), dur - 0.15 * dur)
     boxes = [
         (dict(x=0.05 * dur, y=2, w=0.35 * dur, h=14), ORANGE, "harmonics (horizontal stripes)", (0.02, 20)),
-        (dict(x=0.4 * dur, y=24, w=0.4 * dur, h=20), BLUE, "formant movement", (0.42 * dur, 47)),
-        (dict(x=max(onset_t - 0.05 * dur, 0), y=40, w=0.18 * dur, h=22), RED, "energy burst / onset",
-         (max(onset_t - 0.1 * dur, 0.02 * dur), 65)),
+        (dict(x=0.4 * dur, y=24, w=0.3 * dur, h=18), BLUE, "formant movement", (0.42 * dur, 46)),
+        (dict(x=onset_x0, y=48, w=0.15 * dur, h=15), RED, "energy burst / onset", (onset_x0, 67)),
     ]
     for rect, color, label, (tx, ty) in boxes:
+        box_top_center = (rect["x"] + rect["w"] / 2, rect["y"] + rect["h"])
+        ax.plot([tx, box_top_center[0]], [ty, box_top_center[1]], color=color, linewidth=1.1, zorder=2)
         ax.add_patch(Rectangle((rect["x"], rect["y"]), rect["w"], rect["h"], facecolor="none",
-                                edgecolor=color, linewidth=2.4))
-        ax.text(tx, ty, label, fontsize=10.5, color=color, fontweight="bold",
-                bbox=dict(facecolor="white", alpha=0.75, edgecolor="none", pad=1.5))
+                                edgecolor=color, linewidth=2.4, zorder=3))
+        ax.text(tx, ty, label, fontsize=10.5, color=color, fontweight="bold", zorder=4,
+                bbox=dict(facecolor="white", alpha=0.85, edgecolor="none", pad=1.5))
 
     ax.set_title("the same filters respond wherever the pattern occurs in time", loc="left", fontsize=10.5,
                  color="#222222")
@@ -461,19 +464,38 @@ def fig_emotion_icons(out_dir) -> Path:
 # 10. speaker_wave
 # ---------------------------------------------------------------------------
 
-def _head_profile(ax, cx, cy, scale, color):
-    """A stylised side-profile head: a circle for the skull/back of the head plus an
-    overlapping profile polygon (forehead, nose bump, open mouth notch, chin, jaw) in
-    the same solid colour, so the seam between the two shapes is invisible."""
-    ax.add_patch(Circle((cx - 0.15 * scale, cy), 0.62 * scale, facecolor=color, edgecolor="none"))
-    verts = [
-        (0.05, 0.62), (0.35, 0.45), (0.42, 0.25), (0.62, 0.05), (0.45, -0.05),
-        (0.5, -0.15), (0.36, -0.24), (0.5, -0.32), (0.4, -0.44), (0.2, -0.58),
-        (-0.05, -0.65), (-0.35, -0.62), (-0.5, -0.3), (-0.5, 0.3), (-0.15, 0.62),
+def _head_profile(ax, cx, cy, scale, color, neck_bottom):
+    """A stylised side-profile head as ONE filled polygon (no shape underneath): a
+    12-point arc for the rounded back of the head, a forehead, a nose triangle
+    protruding ~15% of the head width, an open-mouth notch, a chin/jaw, and a short
+    neck rectangle running down to `neck_bottom` (an absolute y in data coordinates,
+    e.g. the bottom of the frame)."""
+    neck_bottom_local = (neck_bottom - cy) / scale
+    front = [
+        (0.15, 1.05),   # forehead top
+        (0.50, 0.75),   # forehead
+        (0.58, 0.50),   # brow
+        (0.48, 0.33),   # bridge indent (between brow and nose)
+        (0.90, 0.08),   # NOSE TIP -- protrudes ~15% of head width beyond the face
+        (0.52, -0.02),  # under nose
+        (0.60, -0.16),  # upper lip
+        (0.34, -0.26),  # OPEN MOUTH notch
+        (0.60, -0.36),  # lower lip
+        (0.46, -0.58),  # chin
+        (0.15, -0.80),  # jaw
+        (0.05, -0.94),  # neck front top
+        (0.05, neck_bottom_local),   # neck front bottom
+        (-0.30, neck_bottom_local),  # neck back bottom
+        (-0.30, -0.94),  # neck back top
     ]
-    verts_scaled = [(cx + vx * scale, cy + vy * scale) for vx, vy in verts]
-    ax.add_patch(Polygon(verts_scaled, closed=True, facecolor=color, edgecolor="none"))
-    return cx + 0.5 * scale, cy - 0.24 * scale  # approx mouth-notch position
+    back_arc = [
+        (-0.58, -0.87), (-0.82, -0.67), (-0.98, -0.38), (-1.05, -0.06),
+        (-1.05, 0.26), (-0.98, 0.56), (-0.82, 0.80), (-0.60, 0.96),
+        (-0.30, 1.03), (-0.05, 1.00),
+    ]
+    verts = [(cx + vx * scale, cy + vy * scale) for vx, vy in front + back_arc]
+    ax.add_patch(Polygon(verts, closed=True, facecolor=color, edgecolor="none"))
+    return cx + 0.60 * scale, cy - 0.26 * scale  # mouth-opening position
 
 
 def fig_speaker_wave(out_dir) -> Path:
@@ -481,7 +503,7 @@ def fig_speaker_wave(out_dir) -> Path:
     fig, ax = plt.subplots(figsize=(16, 9))
     ax.set_xlim(0, 16); ax.set_ylim(0, 9); ax.axis("off")
 
-    mouth_x, mouth_y = _head_profile(ax, 2.6, 4.6, 1.8, GREY)
+    mouth_x, mouth_y = _head_profile(ax, 2.6, 4.6, 1.8, GREY, neck_bottom=0.0)
 
     x = np.linspace(mouth_x, 11.5, 500)
     t = (x - mouth_x) / (11.5 - mouth_x)  # 0 -> 1 morph parameter
